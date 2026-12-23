@@ -851,7 +851,7 @@ async function sendPrompt(rawText) {
   });
   reply.requestedName = target.isAutoRouter ? '' : target.name;
   conv.messages.push(userMsg, reply);
-  if (fileInfos.length) attachments.clear();
+  const restoreFiles = fileInfos.length ? attachments.clear() : null;
   els.composerInput.value = '';
   state.templateText = '';
   autoResizeComposer();
@@ -887,7 +887,14 @@ async function sendPrompt(rawText) {
     settle(conv, reply, result);
   } catch (err) {
     // 主动停止或新建会话时序号已变化，不再处理
-    if (conv.turn === turn) failTurn(conv, reply, err);
+    if (conv.turn !== turn) return;
+    failTurn(conv, reply, err);
+    // 平台明确拒绝才退回附件；网络中断时可能已收到，仍走续接，避免重复发送
+    if (err?.httpStatus && restoreFiles?.() && isActive(conv) && terminal === state.config.terminal && !els.composerInput.value) {
+      els.composerInput.value = String(rawText || '');
+      autoResizeComposer();
+      updateComposerState();
+    }
   }
 }
 
@@ -1120,18 +1127,27 @@ function restoreActiveTurn() {
 
 // 教师建训草稿只在所属专家中显示；其他入口保留原有的共享输入框。
 const sharedDraft = {};
-function switchComposer(expertNid, terminal) {
-  const previous = trainingStarters() ? activeConversation() : sharedDraft;
-  previous.draft = els.composerInput.value;
-  previous.template = state.templateText;
-  state.selectedExpertNid = expertNid;
-  state.config.terminal = terminal;
-  attachments.select(activeConversation(), terminal);
-  const next = trainingStarters() ? activeConversation() : sharedDraft;
-  els.composerInput.value = next.draft || '';
-  state.templateText = next.template || '';
+let draftOwner = sharedDraft; // 输入框里的内容属于谁
+
+function saveDraft() {
+  draftOwner.draft = els.composerInput.value;
+  draftOwner.template = state.templateText;
+}
+
+function loadDraft() {
+  draftOwner = trainingStarters() ? activeConversation() : sharedDraft;
+  els.composerInput.value = draftOwner.draft || '';
+  state.templateText = draftOwner.template || '';
+  attachments.select(activeConversation(), state.config.terminal);
   autoResizeComposer();
   updateComposerState();
+}
+
+function switchComposer(expertNid, terminal) {
+  saveDraft();
+  state.selectedExpertNid = expertNid;
+  state.config.terminal = terminal;
+  loadDraft();
   renderStarterPrompts();
 }
 
@@ -1293,6 +1309,7 @@ function downloadFile(filename, content, mimeType) {
 
 async function bootstrapWorkbench() {
   attachments.cancel();
+  saveDraft();
   showScreen('loading');
   try {
     state.config = resolveConfigFromLocation(window.location.search);
@@ -1334,8 +1351,8 @@ async function bootstrapWorkbench() {
     renderActiveTargetChrome();
     renderStarterPrompts();
 
-    attachments.select(activeConversation(), state.config.terminal);
     showScreen('workbench');
+    loadDraft(); // 显示后再载入，输入框高度才量得准
     renderConversation();
     restoreActiveTurn();
     loadModels();

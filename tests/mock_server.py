@@ -5,6 +5,7 @@
 场景由提问里的关键字决定，见 scenario_of()。不访问任何外部服务。
 """
 import json
+import re
 import sys
 import threading
 import time
@@ -87,7 +88,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def body(self):
         length = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(length) or b"{}")
+        raw = self.rfile.read(length)
+        if self.headers.get("Content-Type", "").startswith("multipart/form-data"):
+            name = re.search(rb'filename="([^"]*)"', raw)
+            return {"fileName": name[1].decode() if name else ""}
+        return json.loads(raw or b"{}")
 
     # ---------- SSE ----------
 
@@ -242,6 +247,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply({"code": 500, "msg": "mock: 终止失败"})
             STATE["abandoned"].add(body["traceId"])
             return self.reply({"code": 200, "data": False})
+        if path == "/basic-resource/file/easy/upload":
+            nid = f"mockFile{sum(r['path'] == path for r in STATE['log'])}"
+            return self.ok({"fileId": nid, "ossUrl": f"https://files.example.com/{nid}"})
         if path == "/chatim/v1/robot/chat/history":
             return self.history(body)
         self.reply({"code": 404, "msg": "mock: unknown"}, 404)

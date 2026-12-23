@@ -109,7 +109,19 @@ export function createAttachments({ box, input, picker, button, list, notify, ch
       render();
     },
     cancel,
-    clear() { draft.files = []; render(); },
+    /** 清空已发出的附件；返回的函数可把它们退回原草稿，期间已添加新文件则不覆盖。 */
+    clear() {
+      const owner = draft;
+      const { files } = owner;
+      owner.files = [];
+      render();
+      return () => {
+        if (owner.files.length) return false;
+        owner.files = files;
+        if (owner === draft) render();
+        return true;
+      };
+    },
     async upload(apiBase, assistantNid) {
       const task = { controller: new AbortController() };
       transfer = task;

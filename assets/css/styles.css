@@ -1339,7 +1339,7 @@ a.btn {
 .attachment-info { min-width: 0; flex: 1; }
 .attachment-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-detail { font-size: 12px; color: var(--ink-muted); }
-.attachment-card.is-error .attachment-detail { color: #b42318; }
+.attachment-card.is-error .attachment-detail { color: var(--danger); }
 .attachment-remove { width: 28px; height: 28px; border-color: transparent; font-size: 19px; }
 .composer-actions :disabled { opacity: .55; cursor: not-allowed; }
 .composer-counter {
