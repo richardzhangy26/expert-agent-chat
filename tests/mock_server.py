@@ -185,10 +185,20 @@ class Handler(SimpleHTTPRequestHandler):
                        "description": f"{name}的能力说明", "version": "1.0.0"} for nid, name in EXPERTS.items()],
                     {"agentNid": FIXED_NID, "name": "课程素材检索专家", "enabled": True, "permission": "TEACHER"},
                 ],
+                "generalSetting": {"chatModelSwitch": not STATE["flags"].get("switches_off"),
+                                   "modeConfigSwitch": not STATE["flags"].get("switches_off")},
+                "skillInfoList": [
+                    {"skillNid": "skillPaper1", "name": "paper-search", "cnName": "文献检索", "enabled": True,
+                     "permission": "TEACHER", "desc": "检索学术论文"},
+                    {"skillNid": "skillNotes1", "name": "study-notes", "cnName": "学习笔记", "enabled": True,
+                     "permission": "TEACHER,STUDENT", "desc": "整理笔记"},
+                    {"skillNid": "skillOff01", "name": "disabled", "cnName": "已停用技能", "enabled": False,
+                     "permission": "TEACHER"},
+                ],
             })
         if path == "/chatim/v1/robot/model/properties":
-            return self.ok({"models": [
-                {"modelName": "mock-model-a", "alias": "模型甲", "visible": True},
+            return self.ok({"models": [] if STATE["flags"].get("model_removed") else [
+                {"modelName": "Mock-Model-A", "modelCode": "mock-model-a", "alias": "模型甲", "visible": True},
                 {"modelName": "mock-hidden", "visible": False},
             ]})
         if path == "/teacher-course/courseTeam/userRole":

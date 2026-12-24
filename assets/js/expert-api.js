@@ -151,6 +151,18 @@ export async function fetchAssistantConfig(apiBase, assistantNid) {
     avatar: typeof basic.avatar === 'string' ? basic.avatar : '',
     categoryName: basic.categoryName || basic.appLabel || 'V5 助教',
     intro: basic.intro || '',
+    modelSwitch: data.generalSetting?.chatModelSwitch === true,
+    modeSwitch: data.generalSetting?.modeConfigSwitch === true,
+    skills: (Array.isArray(data.skillInfoList) ? data.skillInfoList : [])
+      .filter((item) => item?.skillNid && item.enabled === true)
+      .map((item) => ({
+        nid: String(item.skillNid),
+        name: item.cnName || item.name || String(item.skillNid),
+        alias: item.name || '',
+        description: item.desc || '',
+        avatar: typeof item.icon === 'string' ? item.icon : '',
+        permission: String(item.permission || ''),
+      })),
   };
 
   const experts = rawSubs
@@ -187,7 +199,7 @@ export async function fetchModelList(apiBase, assistantNid) {
   );
   return (Array.isArray(data?.models) ? data.models : [])
     .filter((m) => m?.modelName && m.visible !== false && m.visible !== 0)
-    .map((m) => ({ value: String(m.modelName), label: String(m.alias || m.modelName) }));
+    .map((m) => ({ value: String(m.modelCode || m.modelName), label: String(m.alias || m.modelName) }));
 }
 
 /** 暂停服务端表单倒计时。只有 code 200 且 data 为 true 才算暂停成功。 */
@@ -362,6 +374,9 @@ export async function streamExpertChat(
     sessionId,
     traceId = createTraceId(),
     modelName = 'Auto',
+    actMode = 'AUTO',
+    fast = false,
+    skillNid = '',
     terminal = 'TEACHER',
     bizCode = 'hike_teach_center',
     signal,
@@ -380,13 +395,14 @@ export async function streamExpertChat(
     metaData: {
       traceId,
       optPlatform: 'Web',
-      abilityConfigs: [],
+      abilityConfigs: skillNid ? [{ abilityType: 'SKILL', abilityId: skillNid }] : [],
       bizCode,
       msgId,
       sessionId,
       clearSession: false,
       skillName: '',
-      subAgentNIds: expertNid ? [expertNid] : [],
+      // 技能挂在助教上，平台页面使用技能时指向助教本身
+      subAgentNIds: skillNid ? [assistantNid] : expertNid ? [expertNid] : [],
       answerChatNid,
       msgKey,
       inputChatNid,
@@ -394,8 +410,8 @@ export async function streamExpertChat(
     },
     userInput: prompt,
     traceId,
-    chatMode: 'COMMON',
-    actMode: 'AUTO',
+    chatMode: fast ? 'FAST' : 'COMMON',
+    actMode,
     toNid: assistantNid,
     modelName,
   };

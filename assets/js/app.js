@@ -1,6 +1,5 @@
 import {
   DEFAULT_CONFIG,
-  FEATURES,
   LONG_WAIT_HINT_MS,
   RESUME_POLICY,
   buildQueryUrl,
@@ -22,6 +21,7 @@ import {
 } from './expert-api.js';
 import { FIXED } from './course.js';
 import { createAttachments } from './attachments.js';
+import { createComposerMenu } from './composer-menu.js';
 import { FORM_TIMEOUT_POLICY, buildConfirmPayload, firstInvalidField, isExpired } from './forms.js';
 import { clockLabel, createReplyView, makeEl, renderAvatarInto } from './reply-view.js';
 import {
@@ -31,11 +31,14 @@ import {
   getSessionId,
   isFormPaused,
   recallForm,
+  recallOptions,
   rememberForm,
   rememberPaused,
   renewSessionId,
   saveActiveTurn,
+  saveOptions,
 } from './session.js';
+import { AUTO_MODEL, changeOptions, requestOptions, restoreOptions, usableSkills } from './send-options.js';
 import { firstBlank, groupSamples, loadLibrary, samplePrompt } from './samples.js';
 import {
   applyFrame,
@@ -86,7 +89,7 @@ const state = {
   selectedExpertNid: '',
   searchQuery: '',
   conversations: new Map(),
-  modelName: 'Auto',
+  models: null, // 可选模型；助教未开放或读取失败时为 null
   autoScrollPinned: true,
   isComposing: false,
 };
@@ -157,7 +160,10 @@ const els = {
   composerCounter: document.getElementById('composerCounter'),
   btnSend: document.getElementById('btnSend'),
   btnStop: document.getElementById('btnStop'),
+  skillChip: document.getElementById('skillChip'),
+  modeSelect: document.getElementById('modeSelect'),
   modelSelect: document.getElementById('modelSelect'),
+  btnFast: document.getElementById('btnFast'),
 
   modalSwitchAssistant: document.getElementById('modalSwitchAssistant'),
   switchAssistantForm: document.getElementById('switchAssistantForm'),
@@ -173,6 +179,11 @@ const attachments = createAttachments({
   picker: document.getElementById('attachmentInput'), button: document.getElementById('btnAttach'),
   list: document.getElementById('attachmentList'), changed: updateComposerState,
   notify: message => showToast(message, { isError: true }),
+});
+// 要在 bindEvents 之前建立：选单打开时由它先处理 Enter
+const composerMenu = createComposerMenu({
+  box: document.querySelector('.composer-box'), input: els.composerInput,
+  itemsFor: menuItems, onPick: pickFromMenu,
 });
 
 function showToast(message, { isError = false } = {}) {
@@ -443,6 +454,8 @@ function activeConversation() {
       statusText: '',
       recoverReason: '',
       restoreChecked: false,
+      options: restoreOptions(recallOptions(key)),
+      skill: null, // 只用于下一条消息
     };
     state.conversations.set(key, conv);
   }
@@ -846,9 +859,12 @@ async function sendPrompt(rawText) {
   const target = getActiveTarget();
   const terminal = state.config.terminal;
   const sessionId = getSessionId(conv.key);
+  const options = activeOptions(conv);
+  const { skill } = options;
   const fileInfos = attachments.count ? await attachments.upload(state.config.apiBase, conv.assistantNid) : [];
   if (!fileInfos || !isActive(conv) || terminal !== state.config.terminal || conv.phase !== 'idle' || sessionId !== getSessionId(conv.key)) return;
-  const displayText = [text, ...fileInfos.map(f => `附件：${f.fileName}`)].join('\n');
+  const prompt = skill ? `/${skill.name} ${text}` : text;
+  const displayText = [prompt, ...fileInfos.map(f => `附件：${f.fileName}`)].join('\n');
   // 旧回复上的续接入口失效
   conv.messages.forEach((m) => {
     if (m.note?.actions?.length) {
@@ -866,8 +882,11 @@ async function sendPrompt(rawText) {
   reply.requestedName = target.isAutoRouter ? '' : target.name;
   conv.messages.push(userMsg, reply);
   const restoreFiles = fileInfos.length ? attachments.clear() : null;
+  conv.skill = null;
   els.composerInput.value = '';
   state.templateText = '';
+  composerMenu.close();
+  renderSendOptions();
   autoResizeComposer();
 
   const turn = beginTurn(conv, reply);
@@ -887,11 +906,14 @@ async function sendPrompt(rawText) {
       userNid: conv.userNid,
       assistantNid: conv.assistantNid,
       expertNid: conv.expertNid,
-      prompt: text,
+      prompt,
       fileInfos,
       sessionId,
       traceId: reply.traceId,
-      modelName: state.modelName,
+      modelName: options.modelName,
+      actMode: options.actMode,
+      fast: options.fast,
+      skillNid: skill?.nid,
       terminal,
       bizCode: state.config.bizCode,
       signal: conv.controller.signal,
@@ -903,8 +925,13 @@ async function sendPrompt(rawText) {
     // 主动停止或新建会话时序号已变化，不再处理
     if (conv.turn !== turn) return;
     failTurn(conv, reply, err);
-    // 平台明确拒绝才退回附件；网络中断时可能已收到，仍走续接，避免重复发送
-    if (err?.httpStatus && restoreFiles?.() && isActive(conv) && terminal === state.config.terminal && !els.composerInput.value) {
+    // 平台明确拒绝才退回附件和技能；网络中断时可能已收到，仍走续接，避免重复发送
+    if (!err?.httpStatus) return;
+    const filesBack = restoreFiles?.();
+    if (skill) conv.skill ??= skill;
+    if (!isActive(conv)) return;
+    renderSendOptions();
+    if ((filesBack || skill) && terminal === state.config.terminal && !els.composerInput.value) {
       els.composerInput.value = String(rawText || '');
       autoResizeComposer();
       updateComposerState();
@@ -1049,6 +1076,8 @@ function newSession() {
   conv.phase = 'idle';
   conv.reply = null;
   conv.messages = [];
+  conv.skill = null;
+  renderSendOptions();
   renewSessionId(conv.key);
   attachments.select(conv, state.config.terminal, true);
   clearActiveTurn(conv.key);
@@ -1153,6 +1182,8 @@ function loadDraft() {
   els.composerInput.value = draftOwner.draft || '';
   state.templateText = draftOwner.template || '';
   attachments.select(activeConversation(), state.config.terminal);
+  composerMenu.close();
+  renderSendOptions();
   autoResizeComposer();
   updateComposerState();
 }
@@ -1183,25 +1214,120 @@ function selectExpert(expertNid) {
   );
 }
 
-async function loadModels() {
-  if (!FEATURES.modelPicker) return;
-  try {
-    const models = await fetchModelList(state.config.apiBase, state.assistant.nid);
-    const options = [{ value: 'Auto', label: 'Auto' }, ...models.filter((m) => m.value !== 'Auto')];
-    els.modelSelect.replaceChildren(
-      ...options.map((m) => {
-        const option = makeEl('option', null, m.label);
-        option.value = m.value;
-        return option;
-      })
-    );
-    if (!options.some((m) => m.value === state.modelName)) state.modelName = 'Auto';
-    els.modelSelect.value = state.modelName;
-    els.modelSelect.classList.remove('is-hidden');
-  } catch {
-    state.modelName = 'Auto';
-    els.modelSelect.classList.add('is-hidden');
+/* ---------- 发送选项 ---------- */
+
+const activeOptions = (conv) => requestOptions({
+  options: conv.options,
+  assistant: state.assistant,
+  models: state.models,
+  expertNid: conv.expertNid,
+  skill: conv.skill,
+  terminal: state.config.terminal,
+});
+
+function setOptions(patch) {
+  const conv = activeConversation();
+  conv.options = changeOptions(conv.options, patch);
+  saveOptions(conv.key, conv.options);
+  renderSendOptions();
+}
+
+function modelOption(value, label) {
+  const option = makeEl('option', null, label);
+  option.value = value;
+  return option;
+}
+
+function renderSendOptions() {
+  const conv = activeConversation();
+  if (!conv) return;
+  const isExpert = Boolean(conv.expertNid);
+  const { modelSwitch, modeSwitch } = state.assistant;
+
+  if (!isExpert && state.models && !state.models.some((m) => m.value === conv.options.model)) {
+    conv.options = changeOptions(conv.options, { model: AUTO_MODEL });
+    saveOptions(conv.key, conv.options);
+    showToast('之前选的模型已下架，已改回 Auto');
   }
+
+  els.modeSelect.classList.toggle('is-hidden', !modeSwitch);
+  els.modeSelect.value = conv.options.actMode;
+  els.modeSelect.title = conv.options.actMode === 'PLAN' ? '先做任务规划，确认后执行' : '默认模式，直接拆解并完成任务';
+
+  els.modelSelect.classList.toggle('is-hidden', !modelSwitch || (!isExpert && !state.models));
+  els.modelSelect.disabled = isExpert;
+  els.modelSelect.title = isExpert ? '专家的模型由平台配置，对话时不能更改' : '选择模型';
+  els.modelSelect.replaceChildren(...(isExpert
+    ? [modelOption(AUTO_MODEL, '此专家使用固定模型')]
+    : (state.models || []).map((m) => modelOption(m.value, m.label))));
+  els.modelSelect.value = isExpert ? AUTO_MODEL : conv.options.model;
+
+  els.btnFast.classList.toggle('is-hidden', isExpert || !state.models);
+  els.btnFast.setAttribute('aria-pressed', String(conv.options.fast));
+
+  const canUseSkills = !isExpert && usableSkills(state.assistant.skills, state.config.terminal).length > 0;
+  els.composerInput.placeholder = `输入问题，@ 选专家${canUseSkills ? '，/ 用技能' : ''}，Enter 发送`;
+
+  const { skill } = activeOptions(conv);
+  els.skillChip.classList.toggle('is-hidden', !skill);
+  els.skillChip.replaceChildren();
+  if (skill) {
+    const remove = makeEl('button', null, '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `移除技能 ${skill.name}`);
+    remove.addEventListener('click', () => {
+      conv.skill = null;
+      renderSendOptions();
+      els.composerInput.focus();
+    });
+    els.skillChip.append(makeEl('span', null, `/${skill.name}`), remove);
+  }
+}
+
+async function loadModels() {
+  const { assistant } = state;
+  if (!assistant.modelSwitch) return;
+  try {
+    const models = await fetchModelList(state.config.apiBase, assistant.nid);
+    if (assistant !== state.assistant) return; // 读取期间换了助教
+    state.models = [{ value: AUTO_MODEL, label: 'Auto' }, ...models.filter((m) => m.value !== AUTO_MODEL)];
+    renderSendOptions();
+  } catch {
+    /* 读不到列表就不显示模型选单，请求沿用 Auto */
+  }
+}
+
+function menuItems(type) {
+  const conv = activeConversation();
+  if (type === 'skill') {
+    return conv.expertNid ? [] : usableSkills(state.assistant.skills, state.config.terminal);
+  }
+  // 课程素材检索专家是独立页面，带不过去已输入的文字，仍从侧栏进入
+  return state.experts
+    .filter((e) => e.agentNid !== conv.expertNid && e.agentNid !== FIXED.expertNid)
+    .map((e) => ({ nid: e.agentNid, name: e.name, description: e.description, avatar: e.avatar }));
+}
+
+function pickFromMenu({ type, start, end }, item) {
+  const el = els.composerInput;
+  const text = el.value.slice(0, start) + el.value.slice(end);
+  if (type === 'skill') {
+    el.value = text;
+    activeConversation().skill = item;
+    renderSendOptions();
+    el.setSelectionRange(start, start);
+  } else {
+    // 文字跟着用户走：从原对话取出，接在目标对话已有的草稿后面
+    const leftFiles = attachments.count > 0;
+    el.value = '';
+    state.templateText = '';
+    selectExpert(item.nid);
+    el.value = [el.value, text.trim()].filter(Boolean).join('\n');
+    if (leftFiles) showToast('附件留在原对话，需要时请重新添加');
+  }
+  el.focus();
+  autoResizeComposer();
+  updateComposerState();
 }
 
 /* ---------- 复制与导出 ---------- */
@@ -1340,6 +1466,7 @@ async function bootstrapWorkbench() {
 
     state.user = user;
     state.assistant = assistant;
+    state.models = null;
     state.library = await library;
     state.experts = experts;
     state.selectedExpertNid =
@@ -1430,9 +1557,9 @@ function bindEvents() {
 
   els.btnLoadHistory.addEventListener('click', () => loadHistory());
   els.btnNewSession.addEventListener('click', newSession);
-  els.modelSelect.addEventListener('change', () => {
-    state.modelName = els.modelSelect.value;
-  });
+  els.modeSelect.addEventListener('change', () => setOptions({ actMode: els.modeSelect.value }));
+  els.modelSelect.addEventListener('change', () => setOptions({ model: els.modelSelect.value }));
+  els.btnFast.addEventListener('click', () => setOptions({ fast: !activeConversation().options.fast }));
 
   const exportName = () => (state.assistant?.name || 'expert').replace(/[^\u4e00-\u9fa5A-Za-z0-9_-]/g, '_');
   els.btnExportMd.addEventListener('click', () => {

@@ -31,10 +31,9 @@ expect.set_options(timeout=8000)
 
 
 class App:
-    def __init__(self, browser, server, viewport=DESKTOP, countdown=None, model_picker=False, long_wait=None):
+    def __init__(self, browser, server, viewport=DESKTOP, countdown=None, long_wait=None):
         self.base = f"http://127.0.0.1:{server.server_port}"
         self.countdown = countdown
-        self.model_picker = model_picker
         self.long_wait = long_wait
         self.aborted = []
         self.errors = []
@@ -49,8 +48,6 @@ class App:
         if name == "config.js":
             text = re.sub(r"delaysMs: \[[^\]]*\],\s*minGapMs: \d+,\s*stableMs: \d+",
                           "delaysMs: [200, 300, 400, 500, 600], minGapMs: 200, stableMs: 300", text)
-            if self.model_picker:
-                text = text.replace("modelPicker: false", "modelPicker: true")
             if self.long_wait:
                 text = text.replace("LONG_WAIT_HINT_MS = 30000", f"LONG_WAIT_HINT_MS = {self.long_wait}")
         elif self.countdown:
@@ -968,22 +965,216 @@ def sample_library_missing(app, tag):
     expect(app.page.locator("#sampleSection")).to_be_hidden()
 
 
-def model_picker(app, tag):
-    app.open()
-    select = app.page.locator("#modelSelect")
-    expect(select).to_be_visible()
-    assert select.locator("option").all_inner_texts() == ["Auto", "模型甲"]
-    select.select_option("mock-model-a")
-    app.send("直接问一句")
-    expect(app.feed).to_contain_text("的回答。")
-    assert calls("chat/stream")[0]["body"]["modelName"] == "mock-model-a"
+def sent():
+    body = calls("chat/stream")[-1]["body"]
+    return {k: body[k] for k in ("modelName", "actMode", "chatMode", "userInput")} | {
+        k: body["metaData"][k] for k in ("subAgentNIds", "abilityConfigs")}
 
 
-def model_hidden_by_default(app, tag):
+def ask(app, text):
+    """发一条并等回复结束，返回请求里的选项。"""
+    count = len(calls("chat/stream"))
+    app.send(text)
+    expect(app.page.locator("#btnStop")).to_be_hidden()
+    assert len(calls("chat/stream")) == count + 1
+    return sent()
+
+
+def send_options(app, tag):
     app.open()
-    expect(app.page.locator("#modelSelect")).to_be_hidden()
-    time.sleep(0.5)
+    page = app.page
+    mode, model, fast = (page.locator(s) for s in ("#modeSelect", "#modelSelect", "#btnFast"))
+    expect(model).to_be_visible()
+    assert model.locator("option").all_inner_texts() == ["Auto", "模型甲"]
+    assert no_overflow(app)
+    first = ask(app, "直接问一句")
+    assert (first["modelName"], first["actMode"], first["chatMode"]) == ("Auto", "AUTO", "COMMON")
+
+    model.select_option("mock-model-a")
+    mode.select_option("PLAN")
+    app.shot(f"{tag}-picked")
+    picked = ask(app, "换个模型")
+    assert (picked["modelName"], picked["actMode"], picked["chatMode"]) == ("mock-model-a", "PLAN", "COMMON")
+
+    fast.click()
+    expect(fast).to_have_attribute("aria-pressed", "true")
+    expect(model).to_have_value("Auto")
+    quick = ask(app, "极速问一句")
+    assert (quick["modelName"], quick["chatMode"]) == ("Auto", "FAST")
+    model.select_option("mock-model-a")
+    expect(fast).to_have_attribute("aria-pressed", "false")
+
+    # 刷新后保留；换了标签页也保留
+    page.reload()
+    expect(model).to_have_value("mock-model-a")
+    expect(mode).to_have_value("PLAN")
+
+    # 模型下架：退回 Auto 并提示，不把旧值发出去
+    mock_server.STATE["flags"]["model_removed"] = True
+    page.reload()
+    expect(page.locator("#toastStack")).to_contain_text("已下架")
+    expect(model).to_have_value("Auto")
+    assert ask(app, "模型没了")["modelName"] == "Auto"
+
+
+def expert_fixed_model(app, tag):
+    app.open()
+    page = app.page
+    model = page.locator("#modelSelect")
+    expect(model).to_be_visible()
+    model.select_option("mock-model-a")
+    page.fill("#composerInput", "")
+    page.type("#composerInput", "帮我看看@案例")
+    menu = page.locator("#composerMenu")
+    expect(menu.locator("[role=option]")).to_have_count(1)
+    app.shot(f"{tag}-menu")
+    assert no_overflow(app)
+    page.press("#composerInput", "Enter")
+    expect(menu).to_be_hidden()
+    assert not calls("chat/stream"), "选专家的 Enter 不应发送"
+    expect(page.locator("#topbarTargetName")).to_have_text("案例分析专家")
+    expect(page.locator("#composerInput")).to_have_value("帮我看看")
+    expect(model).to_be_disabled()
+    expect(model.locator("option")).to_have_text("此专家使用固定模型")
+    expect(page.locator("#btnFast")).to_be_hidden()
+    app.shot(f"{tag}-fixed")
+    assert no_overflow(app)
+    got = ask(app, "帮我看看")
+    assert (got["modelName"], got["subAgentNIds"]) == ("Auto", ["expertCase1"])
+
+    # 专家对话里 / 只是普通文字
+    page.type("#composerInput", "/文献")
+    expect(menu).to_be_hidden()
+    page.fill("#composerInput", "")
+    # 回到主助教，选择还在
+    if page.locator("#btnOpenSidebar").is_visible():
+        page.locator("#btnOpenSidebar").click()
+    page.locator("#btnSelectAutoRouter").click()
+    expect(model).to_be_enabled()
+    expect(model).to_have_value("mock-model-a")
+
+
+def mention_menu(app, tag):
+    app.open()
+    page = app.page
+    box, menu = page.locator("#composerInput"), page.locator("#composerMenu")
+    options = menu.locator("[role=option]")
+    box.type("@")
+    expect(options).to_have_count(2)  # 课程素材检索专家是独立页面，不列
+    expect(options.nth(0)).to_have_attribute("aria-selected", "true")
+    box.press("ArrowDown")
+    expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+    box.press("ArrowDown")
+    expect(options.nth(0)).to_have_attribute("aria-selected", "true")
+    box.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(box).to_have_value("@")
+    # 没有匹配时不拦 Enter
+    box.fill("")
+    box.type("@没有这个人")
+    expect(menu).to_be_hidden()
+    box.fill("")
+    box.type("联系 a@b")
+    expect(menu).to_be_hidden()
+    # 点选也可以，焦点留在输入框
+    box.fill("")
+    box.type("@")
+    options.filter(has_text="HTML网页生成专家").click()
+    expect(page.locator("#topbarTargetName")).to_have_text("HTML网页生成专家")
+    expect(box).to_be_focused()
+    expect(box).to_have_value("")
+    box.type("@")
+    expect(options).to_have_count(1)  # 当前专家不再列出
+
+
+def skill_menu(app, tag):
+    app.open()
+    page = app.page
+    box, menu, chip = (page.locator(s) for s in ("#composerInput", "#composerMenu", "#skillChip"))
+    options = menu.locator("[role=option]")
+    box.type("/")
+    expect(options).to_have_count(2)
+    app.shot(f"{tag}-menu")
+    box.type("paper")
+    expect(options).to_have_count(1)
+    box.press("Tab")
+    expect(chip).to_contain_text("/文献检索")
+    expect(box).to_have_value("")
+    expect(page.locator("#btnSend")).to_be_disabled()
+    app.shot(f"{tag}-chip")
+    assert no_overflow(app)
+    got = ask(app, "找三篇")
+    assert got["userInput"] == "/文献检索 找三篇"
+    assert got["abilityConfigs"] == [{"abilityType": "SKILL", "abilityId": "skillPaper1"}]
+    assert got["subAgentNIds"] == ["8nowUt7f6U"]
+    expect(chip).to_be_hidden()
+    assert ask(app, "再问一句")["abilityConfigs"] == []
+
+    # 平台拒绝时退回技能和文字
+    page.route("**/chat/stream", lambda r: r.fulfill(status=500, json={"code": 500, "msg": "模拟拒绝"}))
+    box.type("/文献")
+    box.press("Enter")
+    app.send("再找三篇")
+    expect(app.feed).to_contain_text("模拟拒绝")
+    expect(chip).to_contain_text("/文献检索")
+    expect(box).to_have_value("再找三篇")
+    page.unroute("**/chat/stream")
+    chip.get_by_role("button").click()
+    expect(chip).to_be_hidden()
+
+    # 学生端不能用教师技能
+    box.fill("")
+    box.type("/文献")
+    box.press("Enter")
+    expect(chip).to_be_visible()
+    if page.locator("#btnOpenSidebar").is_visible():
+        page.locator("#btnOpenSidebar").click()
+    page.locator("#btnRoleStudent").click()
+    expect(chip).to_be_hidden()
+    if page.locator("#btnCloseSidebar").is_visible():
+        page.locator("#btnCloseSidebar").click()
+    box.fill("")
+    box.type("/")
+    expect(options).to_have_count(1)
+    expect(options).to_contain_text("学习笔记")
+
+
+def switches_off(app, tag):
+    """助教在平台关闭了模型和模式切换。"""
+    mock_server.STATE["flags"]["switches_off"] = True
+    app.open()
+    for selector in ("#modeSelect", "#modelSelect", "#btnFast"):
+        expect(app.page.locator(selector)).to_be_hidden()
+    got = ask(app, "直接问一句")
+    assert (got["modelName"], got["actMode"], got["chatMode"]) == ("Auto", "AUTO", "COMMON")
     assert not calls("model/properties")
+
+
+def mention_keeps_training_draft(app, tag):
+    """训练专家有自己的草稿：带过去的文字接在后面，不覆盖。"""
+    app.context.route("**/agentFullConfig**", with_training_expert)
+    app.open()
+    page = app.page
+    box = page.locator("#composerInput")
+    box.type("@训练")
+    box.press("Enter")
+    expect(page.locator("#topbarTargetName")).to_have_text("训练专家")
+    box.fill("训练草稿")
+    if page.locator("#btnOpenSidebar").is_visible():
+        page.locator("#btnOpenSidebar").click()
+    page.locator("#btnSelectAutoRouter").click()
+    expect(box).to_have_value("")
+    box.type("补充一句 @训练")
+    box.press("Enter")
+    expect(box).to_have_value("训练草稿\n补充一句")
+
+
+def with_training_expert(route):
+    response = route.fetch()
+    data = response.json()
+    data["data"]["subAgentVOS"].append(
+        {"agentNid": "TejRMCbYQw", "name": "训练专家", "enabled": True, "permission": "TEACHER"})
+    route.fulfill(response=response, json=data)
 
 
 def materials_page(app, tag):
@@ -1150,8 +1341,15 @@ SCENARIOS = {
     "hostile_text": (hostile_text, {}),
     "markdown_text": (markdown_text, {}),
     "switch_experts": (switch_experts, {}),
-    "model_picker": (model_picker, {"model_picker": True}),
-    "model_hidden": (model_hidden_by_default, {}),
+    "send_options": (send_options, {}),
+    "send_options_mobile": (send_options, {"viewport": MOBILE}),
+    "expert_fixed_model": (expert_fixed_model, {}),
+    "expert_fixed_model_mobile": (expert_fixed_model, {"viewport": MOBILE}),
+    "mention_menu": (mention_menu, {}),
+    "mention_training_draft": (mention_keeps_training_draft, {}),
+    "skill_menu": (skill_menu, {}),
+    "skill_menu_mobile": (skill_menu, {"viewport": MOBILE}),
+    "switches_off": (switches_off, {}),
     "materials_page": (materials_page, {}),
     "samples": (sample_library, {}),
     "samples_mobile": (sample_library, {"viewport": MOBILE}),

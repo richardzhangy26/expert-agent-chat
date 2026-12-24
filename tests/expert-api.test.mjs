@@ -122,11 +122,33 @@ test('历史查询带同一 sessionId', async () => {
   await assert.rejects(api.fetchRecentHistory('/api', { fromUserNid: 'u', toUserNid: 'a' }), /sessionId/);
 });
 
+test('模式、极速、技能按平台字段发送', async () => {
+  const send = async (options) => {
+    stubFetch(() => sse('event: ALL_FINISHED\ndata: {}\n\n'));
+    await api.streamExpertChat('/api', { userNid: 'u', assistantNid: 'a', prompt: 'hi', sessionId: 'abcDEF1234', ...options });
+    const { actMode, chatMode, metaData } = calls[0].body;
+    return [actMode, chatMode, metaData.abilityConfigs, metaData.subAgentNIds];
+  };
+  assert.deepEqual(await send({}), ['AUTO', 'COMMON', [], []]);
+  assert.deepEqual(await send({ actMode: 'PLAN', fast: true }), ['PLAN', 'FAST', [], []]);
+  assert.deepEqual(await send({ expertNid: 'e1' }), ['AUTO', 'COMMON', [], ['e1']]);
+  assert.deepEqual(await send({ skillNid: 's1' }), ['AUTO', 'COMMON', [{ abilityType: 'SKILL', abilityId: 's1' }], ['a']]);
+});
+
+test('助教配置只取已启用技能；没有开关字段时视为关闭', async () => {
+  stubFetch(() => json({ code: 200, data: { basicInfo: { nid: 'a' }, generalSetting: { chatModelSwitch: true }, skillInfoList: [
+    { skillNid: 's1', cnName: '甲', name: 'jia', enabled: true, permission: 'TEACHER' }, { skillNid: 's2', enabled: false },
+  ] } }));
+  const { assistant } = await api.fetchAssistantConfig('/api', 'a');
+  assert.deepEqual([assistant.modelSwitch, assistant.modeSwitch], [true, false]);
+  assert.deepEqual(assistant.skills, [{ nid: 's1', name: '甲', alias: 'jia', description: '', avatar: '', permission: 'TEACHER' }]);
+});
+
 test('模型清单只返回可见模型', async () => {
   stubFetch(() => json({ code: 200, data: { models: [
-    { modelName: 'm1', alias: '模型一', visible: true }, { modelName: 'm2', visible: false }, { alias: '无名' },
+    { modelName: 'M1', modelCode: 'm1', alias: '模型一', visible: true }, { modelName: 'm3' }, { modelName: 'm2', visible: false }, { alias: '无名' },
   ] } }));
   const list = await api.fetchModelList('/api', 'a1');
   assert.equal(calls[0].url, '/api/chatim/v1/robot/model/properties?version=v5&appCode=a1');
-  assert.deepEqual(list, [{ value: 'm1', label: '模型一' }]);
+  assert.deepEqual(list, [{ value: 'm1', label: '模型一' }, { value: 'm3', label: 'm3' }]);
 });
