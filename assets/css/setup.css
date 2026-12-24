@@ -1,0 +1,116 @@
+.setup {
+  --blue: #1659d5;
+  --navy: #142847;
+  --line: #dce5f1;
+  min-height: 100svh;
+  color: var(--navy);
+  background: radial-gradient(ellipse at top left, #e3efff, transparent 54%), #f6f9fd;
+  padding: 0 5vw 44px;
+}
+.setup [hidden] { display: none !important; }
+.setup a, .setup button { text-decoration: none; color: var(--blue); font-size: 14px; font-weight: 550; }
+.setup button { border: 0; background: transparent; padding: 0; }
+.setup button:hover, .setup a:hover { color: #103f9f; }
+.setup :focus-visible { outline: 3px solid #599fff; outline-offset: 3px; }
+.setup-head, .setup-head strong, .player, .remember-line, .remember-line label,
+.check-title, #expertChecks li { display: flex; align-items: center; }
+.setup-head, .remember-line, .check-title, #expertChecks li { justify-content: space-between; }
+.setup-head { max-width: 1360px; height: 84px; margin: auto; }
+.setup-head strong { gap: 11px; font-size: 18px; }
+.setup-head a { color: #173f86; }
+.setup-inner { max-width: 1136px; margin: clamp(14px, 5vh, 70px) auto 0; }
+.setup h1, .setup h2, .setup p { margin: 0; }
+.setup h1 { font-size: clamp(27px, 3vw, 40px); letter-spacing: -.035em; line-height: 1.3; }
+.setup-lead { margin: 12px 0 32px !important; color: #50647e; font-size: 16px; }
+.setup-grid { display: grid; grid-template-columns: minmax(0, 1.64fr) minmax(366px, 1fr); gap: 26px; align-items: start; }
+.connection, .tutorial { border: 1px solid var(--line); border-radius: 22px; background: white; box-shadow: 0 16px 44px -24px #1c406044; min-width: 0; }
+.tutorial { overflow: hidden; }
+#demo { background: #142d53; padding: 24px 24px 18px; color: white; }
+.lesson-heading { display: flex; gap: 16px; align-items: baseline; min-height: 92px; }
+#stepNumber { font: 600 14px var(--font-mono); color: #91caff; white-space: nowrap; }
+.setup h2 { font-size: 21px; line-height: 1.45; }
+#stepHint { color: #d5e3f9; font-size: 14px; margin: 5px 0 14px; }
+.scene { border-radius: 10px; overflow: hidden; background: #eff4fa; container-type: inline-size; }
+#camera { position: relative; aspect-ratio: 2; color: var(--navy); }
+#guideImage { display: block; width: 100%; height: 100%; }
+#pointer, #focusBox { position: absolute; pointer-events: none; }
+#pointer { width: 4.6%; transform-origin: top left; filter: drop-shadow(1px 2px 2px #122e5360); }
+#focusBox { box-shadow: 0 0 0 2px #ff7627, 0 0 0 4px #ffffffb0, 0 0 0 120vw #10284d15; border-radius: 1cqw; background: #ffa0420a; }
+#urlExample, #formExample { position: absolute; inset: 0; background: #edf3ff; font-size: 2.6cqw; }
+#urlExample { display: grid; justify-items: center; align-content: center; gap: 4cqw; }
+#urlExample code { background: white; padding: 2.8cqw 1.3cqw; font: 2.9cqw var(--font-mono); border-radius: 1cqw; text-align: center; width: 92%; }
+#urlExample b { background: #c4e2ff; color: #003c8f; }
+#formExample { inset: 0 11%; padding: 6cqw; font-size: 2.8cqw; background: white; }
+#formExample div, #formExample b { display: block; padding: 1.7cqw; border-radius: 1cqw; }
+#formExample div { margin: 2.3cqw 0 1.5cqw; border: 1px solid #99afcd; }
+#formExample b { background: var(--blue); color: white; text-align: center; margin-top: 4.5cqw; }
+#stepTrack { display: flex; gap: 5px; padding: 0 24px 3px; background: #142d53; }
+#stepTrack button { flex: 1; height: 24px; display: grid; align-items: center; }
+#stepTrack button::before { content: ""; border-radius: 4px; height: 4px; background: linear-gradient(to right,#89c5ff var(--progress),#385479 var(--progress)); }
+#stepTrack button[aria-current=step]::before { background-color: #708baa; background-image: linear-gradient(to right,#a2d5ff var(--progress),#708baa var(--progress)); }
+.player { padding: 11px 20px; gap: 5px; }
+.player button, .player a { min-height: 36px; display: inline-grid; place-items: center; border-radius: 9px; }
+.player button { min-width: 36px; color: #25426c; }
+.player button:hover { background: #eff5ff; }
+.player a { margin: 0 10px 0 auto; }
+#playGuide { background: #e7f0ff; font-size: 15px; font-weight: 800; color: var(--blue); border-radius: 50%; }
+#prevStep, #nextStep { font: 30px/1 Arial,sans-serif; padding-bottom: 4px; }
+#replayGuide { padding: 0 10px; }
+.tutorial.enlarged { position: fixed; margin: auto; inset: 0; width: min(96vw, 1200px, 146vh); height: fit-content; max-height: 98dvh; overflow: auto; z-index: 500; box-shadow: 0 0 0 200vmax #05142edb; }
+.connection { padding: 28px 30px; }
+.connection h2 { margin-bottom: 19px; }
+.connection > label, .check-title { font-size: 14px; font-weight: 600; }
+#inputAssistantNid { width: 100%; padding: 12px; border: 1px solid #b9c9df; border-radius: 10px; margin: 7px 0 9px; font-size: 15px; }
+#inputAssistantNid::placeholder { color: #73829b; }
+.remember-line { font-size: 13px; color: #4a5e7b; }
+.remember-line input { margin: 0 6px 0 0; width: 15px; height: 15px; accent-color: var(--blue); }
+.remember-line button, .check-title button { font-size: 13px; flex-shrink: 0; }
+#switchAssistantError { color: #b32323; margin: 12px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.check-title { margin: 20px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); gap: 12px; }
+#checkTitle { overflow-wrap: anywhere; }
+#expertChecks { padding: 0; list-style: none; margin: 0; font-size: 14px; }
+#expertChecks li { min-height: 34px; gap: 9px; }
+#expertChecks li::before { content: ""; width: 8px; height: 8px; background: #b9cde9; border-radius: 50%; flex: none; }
+#expertChecks li.enabled::before { background: #079477; }
+#expertChecks li.missing::before { background: #e99516; }
+#expertChecks small { margin-left: auto; text-align: right; font-size: 12px; color: #955309; }
+#expertChecks .enabled small { color: #00785c; }
+#checkInfo { color: #526681; font-size: 13px; margin: 12px 0 18px; }
+#connectAssistant { background: var(--blue); color: white; border-radius: 11px; font-size: 16px; width: 100%; min-height: 48px; box-shadow: 0 6px 15px -7px #1659d59c; }
+#connectAssistant:hover { background: #104ab8; }
+#connectAssistant:disabled { opacity: .65; cursor: wait; }
+#cancelSetup { display: block; margin: 16px auto 0; }
+@media (max-width: 950px) {
+  .setup { padding: 0 4vw 32px; }
+  .setup-grid { grid-template-columns: minmax(0, 1fr) 333px; gap: 16px; }
+  .connection { padding: 22px; }
+  #demo { padding: 18px 16px 8px; }
+  #stepTrack { padding: 0 16px 4px; }
+  .lesson-heading { gap: 10px; min-height: 106px; }
+  .player { padding: 8px; gap: 2px; }
+}
+@media (max-width: 790px) {
+  .setup-grid { grid-template-columns: minmax(0, 1fr); }
+  .setup-head, .setup-inner { max-width: 620px; }
+  .setup-head { height: 66px; }
+  .setup-head strong { font-size: 15px; gap: 7px; }
+  .setup-head a, .player button, .player a { font-size: 13px; }
+  .setup-head svg { width: 26px; }
+  .setup-inner { margin-top: 14px; }
+  .setup h1 { font-size: clamp(21px, 6.7vw, 30px); }
+  .setup-lead { font-size: 14px; margin: 8px 0 18px !important; }
+  .setup h2 { font-size: 18px; }
+  #stepNumber { font-size: 12px; }
+  #stepHint { font-size: 13px; margin: 5px 0 8px; }
+  .lesson-heading { display: block; position: relative; min-height: 105px; }
+  #stepTitle { padding-right: 64px; }
+  #stepNumber { position: absolute; right: 0; top: 6px; }
+  #replayGuide { padding: 0 5px; }
+  .player a { margin-right: 2px; }
+  .connection { padding: 20px; }
+  #inputAssistantNid { font-size: 16px; }
+  .tutorial.enlarged .scene { overflow-x: auto; }
+  .tutorial.enlarged #camera { min-width: 620px; }
+  .tutorial.enlarged .scene { container-type: normal; }
+  .tutorial.enlarged #camera { container-type: inline-size; }
+}

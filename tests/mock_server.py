@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-HOST_NID = "8nowUt7f6U"
+HOST_NID = "demoHost01"
 FIXED_NID = "sbFpN15laL"
 EXPERTS = {"expertWeb01": "HTML网页生成专家", "expertCase1": "案例分析专家"}
 ARTIFACT = "https://apps.polymas.com/site/s/Ab12Cd/index.html"
@@ -130,7 +130,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(b"0\r\n\r\n")  # 正常结束（EOF）
 
     def route_info(self):
-        self.emit("REASON_REFERENCE", agent="AGI比特君", data={"type": "AGENT", "data": [{"agentName": "HTML网页生成专家"}]})
+        self.emit("REASON_REFERENCE", agent="演示助教", data={"type": "AGENT", "data": [{"agentName": "HTML网页生成专家"}]})
 
     def tool(self, tool_id, name, additional=False):
         self.emit("TOOL_REQUEST", additional=additional, data={
@@ -179,7 +179,7 @@ class Handler(SimpleHTTPRequestHandler):
         STATE["log"].append({"path": path, "query": query})
         if path == "/llmOps/mdTemplate/v1/agentFullConfig":
             return self.ok({
-                "basicInfo": {"nid": query["agentNid"][0], "appName": "AGI比特君", "categoryName": "V5 助教"},
+                "basicInfo": {"nid": query["agentNid"][0], "appName": "演示助教", "categoryName": "V5 助教"},
                 "subAgentVOS": [
                     *[{"agentNid": nid, "name": name, "enabled": True, "permission": "TEACHER,STUDENT",
                        "description": f"{name}的能力说明", "version": "1.0.0"} for nid, name in EXPERTS.items()],

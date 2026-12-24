@@ -6,6 +6,19 @@
 
 线上入口：<https://apps.polymas.com/sl/sl8d2137c7c670>（需先登录 Polymas；短链会跟随最新发布版）
 
+## 顾问首次使用
+
+1. 打开 [PDS 智能体管理](https://pds.polymas.com/agent)，在「主智能体」下找到自己的 AI 助教或 V5 小管家。
+2. 打开「配置 → 专家配置 → 添加专家」。课程 AI 助教可选「教师专属」。
+3. 逐一搜索「HTML教学创意专家」「训练专家--轻量版」「训练专家--完整版」，勾选并确定。已添加的专家请核对启用开关和教师权限。
+4. 回到主智能体详情页，复制浏览器地址栏的完整链接或其中的 `nid`。在工作台粘贴后点「检查专家配置」，核对名称和状态，再进入工作台。
+
+工作台只读取配置。未检测到推荐专家时仍可继续进入。课程素材检索另需启用「课程素材检索专家」，会沿用当前主智能体并再次核对课程权限。
+
+首次打开没有默认助教。选择「记住我的选择」后，同一浏览器、同一 Polymas 账号再次打开普通入口会自动连接。侧栏「切换助教 / 教程」可以重新查看教程、改用其他主智能体或取消记住。携带 `assistantNid` 的地址会优先使用指定助教。给其他顾问分享时请使用不带个人 NID 的站点短链。
+
+[下载六步 GIF 教程](assets/guide/tutorial.gif) · PDS 画面已脱敏，示例合并展示三位专家的搜索结果。网页内可暂停、逐步查看、放大或重播。
+
 ## 目录
 
 | 路径 | 内容 |
@@ -13,7 +26,8 @@
 | `index.html`、`assets/js/app.js` | 对话页与主流程 |
 | `materials.html`、`assets/js/materials.js` | 课程素材检索页 |
 | `assets/js/expert-api.js` | 平台接口，登录态取自同站 Cookie |
-| `assets/js/config.js` | 默认助教、终端、断线续接策略 |
+| `assets/js/config.js` | 详情链接解析、终端、断线续接策略 |
+| `assets/js/setup.js`、`assets/js/tutorial.js`、`assets/guide/` | 主智能体连接、专家检查、教程与动图 |
 | `assets/js/session.js` | 每个分页随机生成会话 ID；发送选项存在本机浏览器 |
 | `assets/js/composer-menu.js` | 输入框的 `@`、`/` 选单 |
 | `assets/js/send-options.js` | 模型、模式、极速、技能的取舍规则 |
@@ -38,7 +52,7 @@ python3 tests/live_server.py                   # 换账号：--profile 1
 
 ```bash
 python3 tests/mock_server.py
-# 打开 http://127.0.0.1:8765/index.html?apiBase=/api
+# 打开 http://127.0.0.1:8765/index.html?apiBase=/api ，填写模拟 NID demoHost01
 ```
 
 ## 输入框
@@ -57,7 +71,7 @@ python3 tests/mock_server.py
 | 参数 | 作用 |
 |---|---|
 | `expertNid` | 打开后直接选中该专家 |
-| `assistantNid` | 换用其他助教，默认值见 `config.js` |
+| `assistantNid` | 显式指定主智能体。省略时按登录账号读取选择，无记录则显示教程 |
 | `terminal` | `TEACHER`（默认）或 `STUDENT` |
 
 ## 测试
@@ -68,6 +82,8 @@ python3 tests/test_live_server.py       # 转发服务
 python3 tests/e2e_browser.py            # 全部场景，需要 playwright
 python3 tests/e2e_browser.py samples    # 只跑指定场景
 ```
+
+若更新了教程画面或步骤，使用 `python3 tests/render_guide.py` 从本地模拟页面重新录制 GIF。需要 Playwright Chromium 和 FFmpeg。更新截图前请替换真实姓名、账号、机构、课程信息和主智能体 NID。
 
 ## 维护须知
 

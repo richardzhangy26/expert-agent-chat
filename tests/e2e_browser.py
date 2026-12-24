@@ -86,7 +86,7 @@ class App:
     # ---------- 操作 ----------
 
     def open(self, page_name="index.html"):
-        self.page.goto(f"{self.base}/{page_name}?apiBase=/api")
+        self.page.goto(f"{self.base}/{page_name}?apiBase=/api&assistantNid={mock_server.HOST_NID}")
         if page_name == "index.html":
             expect(self.page.locator("#viewWorkbench")).to_be_visible()
         return self
@@ -263,7 +263,7 @@ def real_drop(app, tag):
     result = app.page.evaluate("""async () => {
       const api = await import('./assets/js/expert-api.js');
       const run = async (prompt) => (await api.streamExpertChat('/api', {
-        userNid: 'userMock01', assistantNid: '8nowUt7f6U', prompt, sessionId: 'probe00001' })).terminalEvent;
+        userNid: 'userMock01', assistantNid: 'demoHost01', prompt, sessionId: 'probe00001' })).terminalEvent;
       return [await run('中途断线场景'), await run('单题表单场景')];
     }""")
     assert result == ["DROPPED", "EOF"], result
@@ -845,9 +845,11 @@ def draft_survives_reset(app, tag):
     def pick():
         page.locator(f'#expertList [data-expert-nid="{light}"]').click()
 
-    def restore_default():
+    def reconnect():
         page.locator('#btnOpenSwitchAssistant').click()
-        page.locator('#btnRestoreDefaultAssistant').click()
+        page.click('#connectAssistant')
+        expect(page.locator('#connectAssistant')).to_have_text('继续进入')
+        page.click('#connectAssistant')
         expect(page.locator('#viewLoading')).to_be_hidden()
         expect(page.locator('#viewWorkbench')).to_be_visible()
 
@@ -859,7 +861,7 @@ def draft_survives_reset(app, tag):
         page.locator('.starter-btn').nth(1).click()
         draft = box.input_value()
         assert '____' in draft
-        restore_default()
+        reconnect()
         expect(box).to_have_value('共享草稿')
         pick()
         expect(box).to_have_value(draft)
@@ -869,9 +871,11 @@ def draft_survives_reset(app, tag):
 
         # 初始化失败后重试，草稿仍归原专家
         failing = '**/console/v1/get-current-user-detail'
-        page.route(failing, lambda route: route.fulfill(status=500, json={'code': 500, 'msg': '模拟失败'}))
         page.locator('#btnOpenSwitchAssistant').click()
-        page.locator('#btnRestoreDefaultAssistant').click()
+        page.click('#connectAssistant')
+        expect(page.locator('#connectAssistant')).to_have_text('继续进入')
+        page.route(failing, lambda route: route.fulfill(status=500, json={'code': 500, 'msg': '模拟失败'}))
+        page.click('#connectAssistant')
         expect(page.locator('#viewAuth')).to_be_visible()
         page.unroute(failing)
         page.locator('#btnRetryAuth').click()
@@ -886,7 +890,7 @@ def draft_survives_reset(app, tag):
         box.press('Enter')
         expect(app.feed).to_contain_text('我是')
         expect(page.locator('#btnStop')).to_be_hidden()
-        restore_default()
+        reconnect()
         pick()
         expect(box).to_have_value('')
 
@@ -1106,7 +1110,7 @@ def skill_menu(app, tag):
     got = ask(app, "找三篇")
     assert got["userInput"] == "/文献检索 找三篇"
     assert got["abilityConfigs"] == [{"abilityType": "SKILL", "abilityId": "skillPaper1"}]
-    assert got["subAgentNIds"] == ["8nowUt7f6U"]
+    assert got["subAgentNIds"] == [mock_server.HOST_NID]
     expect(chip).to_be_hidden()
     assert ask(app, "再问一句")["abilityConfigs"] == []
 
@@ -1304,7 +1308,85 @@ def training_preview(app, tag):
     expect(dialog).to_have_count(0)
 
 
+def onboarding(app, tag):
+    from unittest.mock import patch
+    page = app.page
+    url = app.base + "/index.html?apiBase=/api"
+    page.goto(url)
+    expect(page.locator('#viewSetup')).to_be_visible()
+    assert not calls('agentFullConfig')
+    assert no_overflow(app)
+    page.click('#playGuide')
+    expect(page.locator('#playGuide')).to_have_attribute('aria-label', '播放')
+    page.click('#nextStep')
+    expect(page.locator('#stepNumber')).to_contain_text('02')
+    page.click('#prevStep')
+    page.click('#expandGuide')
+    page.click('#nextStep')
+    assert page.evaluate('''() => {
+        const focus = document.querySelector('#focusBox').getBoundingClientRect();
+        return focus.left >= 0 && focus.right <= innerWidth;
+    }''')
+    page.keyboard.press("Escape")
+    expect(page.locator('#viewSetup')).to_be_visible()
+    page.click('#locateNid')
+    expect(page.locator('#urlExample')).to_be_visible()
+    page.click('#replayGuide')
+    expect(page.locator('#stepNumber')).to_contain_text('01')
+    field = page.locator('#inputAssistantNid')
+    field.fill('https://pds.polymas.com/agent/detail?type=EXPERT&nid=Expert01')
+    page.click('#connectAssistant')
+    expect(page.locator('#switchAssistantError')).to_be_visible()
+    assert not calls('agentFullConfig')
+    field.fill('https://pds.polymas.com/agent/detail?type=AI_TEACHING_ASSISTANT&nid=MyHost01&tab=config')
+    page.click('#connectAssistant')
+    expect(page.locator('#expertChecks .missing')).to_have_count(3)
+    assert calls('agentFullConfig')[-1]['query']['agentNid'] == ['MyHost01']
+    assert no_overflow(app)
+    with patch.dict(mock_server.EXPERTS, {'LrHWFazpXv':'HTML教学创意专家', 'TejRMCbYQw':'训练专家--轻量版', 'CH0Mnvas2S':'训练专家--完整版'}):
+        page.click('#checkAgain')
+        expect(page.locator('#expertChecks .enabled')).to_have_count(3)
+        app.shot(tag)
+        page.click('#connectAssistant')
+        expect(page.locator('#viewWorkbench')).to_be_visible()
+        assert 'assistantNid=MyHost01' in page.url
+    page.goto(url)
+    expect(page.locator('#viewWorkbench')).to_be_visible()
+    expect(page.locator('#sidebarAssistantNid')).to_have_text('MyHost01')
+    if page.locator('#btnOpenSidebar').is_visible():
+        page.click('#btnOpenSidebar')
+    page.click('#btnOpenSwitchAssistant')
+    field.fill('AnotherHost')
+    page.uncheck('#rememberAssistant')
+    page.click('#connectAssistant')
+    expect(page.locator('#connectAssistant')).to_have_text('继续进入')
+    page.click('#connectAssistant')
+    expect(page.locator('#sidebarAssistantNid')).to_have_text('AnotherHost')
+    page.goto(url)
+    expect(page.locator('#viewSetup')).to_be_visible()
+    assert not calls('chat/stream')
+
+
+def material_navigation(app, tag):
+    page = app.page
+    page.goto(app.base + "/materials.html")
+    expect(page.locator('#course')).to_be_disabled()
+    assert not calls('agentFullConfig')
+    page.goto(app.base + '/index.html?apiBase=/api&assistantNid=Partner01')
+    page.click('#openMaterials')
+    expect(page.locator('#route')).to_contain_text('课程素材检索专家')
+    assert calls('agentFullConfig')[-1]['query']['agentNid'] == ['Partner01']
+    page.click('nav a')
+    expect(page.locator('#sidebarAssistantNid')).to_have_text('Partner01')
+    page.goto(app.base + '/index.html?apiBase=/api&assistantNid=NewHost01&expertNid=' + mock_server.FIXED_NID)
+    expect(page.locator('#route')).to_contain_text('课程素材检索专家')
+    assert calls('agentFullConfig')[-1]['query']['agentNid'] == ['NewHost01']
+
+
 SCENARIOS = {
+    'setup_desktop': (onboarding, {}),
+    'setup_mobile': (onboarding, {'viewport': MOBILE}),
+    'material_navigation': (material_navigation, {}),
     'files_desktop': (attachment_flow, {}),
     'files_mobile': (attachment_flow, {'viewport': MOBILE}),
     'files_isolation': (attachment_isolation, {}),

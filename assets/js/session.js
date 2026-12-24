@@ -99,3 +99,20 @@ export function rememberPaused(formId, storage = defaultStorage()) {
 export function isFormPaused(formId, storage = defaultStorage()) {
   return read(`paused.${formId}`, storage) === true;
 }
+
+// 首次访问直接展示教程，无须等待登录校验。自动连接仍须先确认当前账号。
+export function hasAssistantPreference(storage = localStore()) {
+  const prefix = PREFIX + 'assistant.';
+  try {
+    if (storage && Object.keys(storage).some(key => key.startsWith(prefix))) return true;
+  } catch { /* 浏览器禁用存储时只查看内存 */ }
+  return [...memory.keys()].some(key => key.startsWith(prefix));
+}
+
+export function recallAssistant(userNid, storage = localStore()) {
+  return read(`assistant.${userNid}`, storage);
+}
+
+export function rememberAssistant(userNid, nid, storage = localStore()) {
+  write(`assistant.${userNid}`, nid || null, storage);
+}

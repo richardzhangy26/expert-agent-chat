@@ -2,7 +2,7 @@ import { DEFAULT_API_BASE as api, isValidId } from './config.js';
 import { fetchAssistantConfig, fetchCurrentUser, requestJson } from './expert-api.js';
 
 // 专家身份只由发布配置决定，禁止从链接、用户文本或目标课的专家列表覆盖。
-export const FIXED = Object.freeze({ assistantNid: '8nowUt7f6U', expertNid: 'sbFpN15laL' });
+export const FIXED = Object.freeze({ expertNid: 'sbFpN15laL' });
 const get = path => requestJson(api, path);
 const post = (path, body) => requestJson(api, path, { method:'POST', body });
 const services = {
@@ -11,15 +11,15 @@ const services = {
   libraries: id => get('/basic-course/course/queryKnowledge?courseId=' + encodeURIComponent(id)),
   detail: args => post('/knowledgeBase/polymas/knowledge/item/queryKnowledgeChunkDetail', args),
   user: () => fetchCurrentUser(api),
-  host: () => fetchAssistantConfig(api, FIXED.assistantNid),
+  host: nid => fetchAssistantConfig(api, nid),
   courses: userNid => post('/polymasApp/user/relation/new/agent/list', {
     userNid, terminalType:'PC', roleTypeForPC:'PC_TEACHER'
   }),
   forward: id => get('/basic-course/agentBotCourse/getByCourseId?courseId=' + encodeURIComponent(id)),
   reverse: nid => get('/basic-course/course/getCourseInfoByAgentCode?agentCode=' + encodeURIComponent(nid)),
   bindings: agentNid => post('/llmOps/agent/knowledge/bind/list', { agentNid }),
-  history: async (fromUserNid, sessionId) => (await post('/chatim/v1/robot/chat/history', {
-    page:1, pageSize:10, fromUserNid, toUserNid:FIXED.assistantNid, sessionId
+  history: async (fromUserNid, sessionId, assistantNid) => (await post('/chatim/v1/robot/chat/history', {
+    page:1, pageSize:10, fromUserNid, toUserNid:assistantNid, sessionId
   })).list,
 };
 
@@ -28,7 +28,8 @@ export function verifyIdentity(user, expected) {
     throw new Error('登录账号或教师权限已变化，请刷新页面。');
 }
 
-export async function resolveCourse(input, svc = services, expected) {
+export async function resolveCourse(input, assistantNid, expected, svc = services) {
+  if (!isValidId(assistantNid)) throw new Error('请先连接主智能体。');
   const courseId = input.trim();
   if (!isValidId(courseId)) throw new Error('请填写有效的课程 ID。');
   const user = await svc.user();
@@ -37,13 +38,13 @@ export async function resolveCourse(input, svc = services, expected) {
   if (!['teacher','leader','admin'].includes(role)) throw new Error('当前账号没有可确认的本课教学或管理角色。');
   const info = await svc.info(courseId);
   if (info?.courseId !== courseId || info.isFrozen !== 0) throw new Error('课程状态异常或已冻结。');
-  const [host, list, mapping] = await Promise.all([svc.host(), svc.courses(user.userNid), svc.forward(courseId)]);
+  const [host, list, mapping] = await Promise.all([svc.host(assistantNid), svc.courses(user.userNid), svc.forward(courseId)]);
   const courseAssistant = mapping?.code;
   if (!courseAssistant || !Array.isArray(list) || list.filter(x =>
     x.friendNid === courseAssistant && x.appCategory === 'AI_COURSE_REPRESENTATIVE' &&
     x.isV5 === true && x.friendshipStatusDesc === '正常' && x.isPublish === 1
   ).length !== 1) throw new Error('无法确认本账号可用的课程助教，请核对登录身份和课程 ID。');
-  if (!FIXED.expertNid || host.assistant.nid !== FIXED.assistantNid ||
+  if (!FIXED.expertNid || host.assistant.nid !== assistantNid ||
       host.experts.filter(x => x.agentNid === FIXED.expertNid && x.teacherEnabled).length !== 1)
     throw new Error('固定专家尚未启用，已停止，不会自动切换到其他专家。');
   const reverse = await svc.reverse(courseAssistant);
@@ -58,13 +59,13 @@ export async function resolveCourse(input, svc = services, expected) {
     throw new Error('教学中心的知识库和课程信息不一致，已停止。');
   if (!(Number(lib.resourceCount) > 0)) throw new Error('课程库为空或资源数量无法确认。');
   verifyIdentity(await svc.user(),user.userNid);
-  return Object.freeze({ courseId, courseAssistant, userNid:user.userNid, courseName:reverse.courseName,
+  return Object.freeze({ assistantNid, courseId, courseAssistant, userNid:user.userNid, courseName:reverse.courseName,
     term:reverse.term, kb:lib.knowledgeBaseNid, count:lib.resourceCount, role });
 }
 
 export async function prepareQuestion(previous, text, svc = services) {
   if (!previous || !text.trim() || text.length > 2500) throw new Error('请先核对课程，再填写问题。');
-  const current = await resolveCourse(previous.courseId, svc, previous.userNid);
+  const current = await resolveCourse(previous.courseId, previous.assistantNid, previous.userNid, svc);
   if (['userNid','kb','courseAssistant','courseName','term','role'].some(k => previous[k] !== current[k]))
     throw new Error('账号、课程或知识库已变化，请重新核对课程。');
   const prompt = [
@@ -73,7 +74,7 @@ export async function prepareQuestion(previous, text, svc = services) {
     '简答后，每条材料严格用三行。第一行列脚本返回的文件名、知识块标题和完整教学中心详情链接，第二行以“知识块原文”标注一条逐字摘录，第三行以“设计建议”标注一句设计建议。未核实就说明原因并停止。',
     '本次问题 ' + JSON.stringify(text.trim())
   ].join('\n');
-  return { ...FIXED, userNid:current.userNid, terminal:'TEACHER', prompt };
+  return { ...FIXED, assistantNid:current.assistantNid, userNid:current.userNid, terminal:'TEACHER', prompt };
 }
 
 // 不用指令、工具请求中的字符串或模型自述推断知识库的授权与命中。
@@ -81,10 +82,10 @@ export async function readEvidence(course, result, svc = services) {
   const fail = () => { throw new Error('本轮没有可核实的本课引用，未展示正文。'); };
   if (!result.skillRequested || result.foreignAgent || result.otherSearch ||
       result.terminalEvent !== 'ALL_FINISHED' || !result.answerChatNid || !result.traceId) fail();
-  const rows = await svc.history(course.userNid, result.sessionId);
+  const rows = await svc.history(course.userNid, result.sessionId, course.assistantNid);
   const hits = rows.filter(x => x.msgType === 'ROBOT_ANSWER' && x.stepStatus === 'DONE' &&
     x.nid === result.answerChatNid && String(x.traceId) === result.traceId &&
-    x.fromUserNid === FIXED.assistantNid && x.toUserNid === course.userNid);
+    x.fromUserNid === course.assistantNid && x.toUserNid === course.userNid);
   if (hits.length !== 1 || !hits[0].msgText?.trim()) fail();
   const events = kind => (hits[0].resources || []).filter(x => x.agentMsgType === kind)
     .map(({agentExtraData:raw}) => typeof raw === 'string' ? JSON.parse(raw) : raw);

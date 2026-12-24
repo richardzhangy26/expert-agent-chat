@@ -142,6 +142,9 @@ export async function fetchAssistantConfig(apiBase, assistantNid) {
   }
 
   const basic = data.basicInfo || {};
+  if (basic.nid !== assistantNid || [basic.appCategory, basic.appType, basic.type].includes('EXPERT')) {
+    throw new ExpertApiError('请核对主智能体 NID，不能使用专家 NID 或课程 ID。');
+  }
   const rawSubs = Array.isArray(data.subAgentVOS) ? data.subAgentVOS : [];
 
   // Keep only safe public display metadata; omit agentMd / personaMd / soulMd / planMd / expertMd.
@@ -177,7 +180,8 @@ export async function fetchAssistantConfig(apiBase, assistantNid) {
       version: item.version ? String(item.version) : '',
     }));
 
-  return { assistant, experts };
+  const disabledNids = rawSubs.filter(item => item?.enabled === false).map(item => item.agentNid);
+  return { assistant, experts, disabledNids };
 }
 
 export async function fetchRecentHistory(

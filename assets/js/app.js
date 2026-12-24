@@ -1,5 +1,9 @@
 import {
   DEFAULT_CONFIG,
+  DEFAULT_API_BASE,
+  LIGHT_TRAINING,
+  FULL_TRAINING,
+  pageUrl,
   LONG_WAIT_HINT_MS,
   RESUME_POLICY,
   buildQueryUrl,
@@ -19,6 +23,7 @@ import {
   resumeExpertChat,
   streamExpertChat,
 } from './expert-api.js';
+import { createSetup } from './setup.js';
 import { FIXED } from './course.js';
 import { createAttachments } from './attachments.js';
 import { createComposerMenu } from './composer-menu.js';
@@ -31,6 +36,9 @@ import {
   getSessionId,
   isFormPaused,
   recallForm,
+  recallAssistant,
+  hasAssistantPreference,
+  rememberAssistant,
   recallOptions,
   rememberForm,
   rememberPaused,
@@ -68,11 +76,11 @@ const TRAINING_COMMON = [
   },
 ];
 const TRAINING_STARTERS = new Map([
-  ['TejRMCbYQw', [...TRAINING_COMMON, {
+  [LIGHT_TRAINING, [...TRAINING_COMMON, {
     label: '围绕一个真实场景，设计一份简短的口语训练方案。',
     text: '请根据____（学校）《____》课程的知识库，围绕“____”设计一份简短的口语训练方案，列出对话角色、各环节开场白和重点词汇。只看方案，先不搭建。',
   }]],
-  ['CH0Mnvas2S', [...TRAINING_COMMON, {
+  [FULL_TRAINING, [...TRAINING_COMMON, {
     label: '根据学生的不同回答，设计带分支的能力训练流程。',
     text: '请根据____（学校）《____》课程的知识库，围绕“____”设计一份带分支的基础版能力训练流程，说明学生回答达标、遗漏要点或判断错误时分别如何引导、转入哪一关。只看方案，先不搭建。',
   }]],
@@ -165,12 +173,7 @@ const els = {
   modelSelect: document.getElementById('modelSelect'),
   btnFast: document.getElementById('btnFast'),
 
-  modalSwitchAssistant: document.getElementById('modalSwitchAssistant'),
-  switchAssistantForm: document.getElementById('switchAssistantForm'),
-  inputAssistantNid: document.getElementById('inputAssistantNid'),
-  switchAssistantError: document.getElementById('switchAssistantError'),
-  btnRestoreDefaultAssistant: document.getElementById('btnRestoreDefaultAssistant'),
-
+  viewSetup: document.getElementById('viewSetup'),
   toastStack: document.getElementById('toastStack'),
 };
 
@@ -193,6 +196,7 @@ function showToast(message, { isError = false } = {}) {
 }
 
 function showScreen(name) {
+  els.viewSetup.classList.toggle('is-hidden', name !== 'setup');
   els.viewLoading.classList.toggle('is-hidden', name !== 'loading');
   els.viewAuth.classList.toggle('is-hidden', name !== 'auth');
   els.viewWorkbench.classList.toggle('is-hidden', name !== 'workbench');
@@ -221,11 +225,11 @@ function getActiveTarget() {
   }
   return {
     isAutoRouter: true,
-    name: `${state.assistant?.name || 'AGI比特君'}（主助教自动路由）`,
+    name: `${state.assistant?.name || '主助教'}（主助教自动路由）`,
     avatar: state.assistant?.avatar || '',
     description:
       state.assistant?.intro ||
-      `已接入 ${state.assistant?.name || 'AGI比特君'}，可直接提问由主助教自动调度旗下 ${state.experts.length} 位已启用专家，或在左侧列表点击指定专家定向对话。`,
+      `已接入 ${state.assistant?.name || '主助教'}，可直接提问由主助教自动调度旗下 ${state.experts.length} 位已启用专家，或在左侧列表点击指定专家定向对话。`,
     version: '',
   };
 }
@@ -325,7 +329,7 @@ function renderActiveTargetChrome() {
   els.emptyTargetDesc.textContent = target.description;
 
   const targetTitle = target.isAutoRouter
-    ? state.assistant?.name || 'AGI比特君'
+    ? state.assistant?.name || '主助教'
     : target.name;
   document.title = `${targetTitle} · 专家智能体工作台`;
 }
@@ -1198,7 +1202,7 @@ function switchComposer(expertNid, terminal) {
 
 function selectExpert(expertNid) {
   if (expertNid === FIXED.expertNid) {
-    window.location.assign('./materials.html');
+    window.location.assign(pageUrl('materials.html', state.assistant.nid));
     return;
   }
   switchComposer(expertNid || '', state.config.terminal);
@@ -1447,23 +1451,43 @@ function downloadFile(filename, content, mimeType) {
   showToast(`已导出 ${filename}`);
 }
 
-async function bootstrapWorkbench() {
+async function bootstrapWorkbench(selection) {
   attachments.cancel();
   saveDraft();
   showScreen('loading');
   try {
     state.config = resolveConfigFromLocation(window.location.search);
+    const { apiBase } = state.config;
+    if (!state.config.assistantNid && !hasAssistantPreference()) return openSetup();
+    let user;
+    try {
+      user = await fetchCurrentUser(apiBase);
+    } catch (err) {
+      if (!state.config.assistantNid) return openSetup();
+      throw err;
+    }
+    if (selection && user.userNid !== selection.userNid) {
+      throw new Error('登录账号已变化，请用当前账号重新检查助教。');
+    }
+    if (!state.config.assistantNid) {
+      const saved = recallAssistant(user.userNid);
+      if (!isValidId(saved)) return openSetup();
+      state.config.assistantNid = saved;
+    }
     if (state.config.expertNid === FIXED.expertNid) {
-      window.location.replace('./materials.html');
+      window.location.replace(pageUrl('materials.html', state.config.assistantNid));
       return;
     }
-    const user = await fetchCurrentUser(state.config.apiBase);
     const library = loadLibrary();
     const { assistant, experts } = await fetchAssistantConfig(
       state.config.apiBase,
       state.config.assistantNid
     );
 
+    if (selection) rememberAssistant(user.userNid, selection.remember ? assistant.nid : null);
+    if (state.user?.userNid !== user.userNid || state.assistant?.nid !== assistant.nid) {
+      sharedDraft.draft = sharedDraft.template = '';
+    }
     state.user = user;
     state.assistant = assistant;
     state.models = null;
@@ -1486,6 +1510,8 @@ async function bootstrapWorkbench() {
     els.assistantCategoryBadge.textContent = assistant.categoryName;
     els.assistantCountLabel.textContent = `已启用 ${experts.length} 位挂载专家`;
     els.sidebarAssistantNid.textContent = assistant.nid;
+    document.getElementById('openMaterials').href = pageUrl('materials.html', assistant.nid);
+    state.searchQuery = els.expertSearchInput.value = '';
 
     renderTerminalSwitch();
     renderExpertPicker();
@@ -1513,19 +1539,33 @@ async function bootstrapWorkbench() {
   }
 }
 
-function openSwitchAssistantModal() {
-  els.inputAssistantNid.value =
-    state.config?.assistantNid || DEFAULT_CONFIG.assistantNid;
-  els.switchAssistantError.classList.add('is-hidden');
-  els.modalSwitchAssistant.classList.remove('is-hidden');
+const setup = createSetup((assistantNid, userNid, remember) => {
+  const next = buildQueryUrl({
+    assistantNid,
+    expertNid: state.assistant ? '' : state.config?.expertNid,
+    terminal: state.config?.terminal || DEFAULT_CONFIG.terminal,
+  });
+  window.history.replaceState(null, '', next);
+  bootstrapWorkbench({ userNid, remember });
+}, () => {
+  showScreen('workbench');
+  document.title = previousTitle;
+  els.btnOpenSwitchAssistant.focus();
+});
+let previousTitle;
+function openSetup(canReturn = false) {
+  previousTitle = document.title;
+  document.title = '连接主智能体 · 专家智能体工作台';
+  showScreen('setup');
+  setup.open(state.config?.apiBase || DEFAULT_API_BASE, state.config?.assistantNid, state.user?.userNid, canReturn);
 }
 
 function bindEvents() {
-  els.btnRetryAuth.addEventListener('click', bootstrapWorkbench);
-  els.btnAuthSwitchAssistant.addEventListener('click', openSwitchAssistantModal);
+  els.btnRetryAuth.addEventListener('click', () => bootstrapWorkbench());
+  els.btnAuthSwitchAssistant.addEventListener('click', () => openSetup());
   els.btnOpenSwitchAssistant.addEventListener('click', () => {
     setSidebarOpen(false);
-    openSwitchAssistantModal();
+    openSetup(true);
   });
 
   els.btnOpenSidebar.addEventListener('click', () => setSidebarOpen(true));
@@ -1601,52 +1641,9 @@ function bindEvents() {
   els.btnSend.addEventListener('click', () => sendPrompt(els.composerInput.value));
   els.btnStop.addEventListener('click', () => attachments.busy ? attachments.cancel() : stopConversation(activeConversation()));
 
-  els.switchAssistantForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const nid = els.inputAssistantNid.value.trim();
-    if (!isValidId(nid)) {
-      els.switchAssistantError.textContent = '请输入有效的助教 NID（4-64位字母/数字）';
-      els.switchAssistantError.classList.remove('is-hidden');
-      return;
-    }
-    els.modalSwitchAssistant.classList.add('is-hidden');
-    const nextUrl = buildQueryUrl({
-      assistantNid: nid,
-      expertNid: '',
-      terminal: state.config?.terminal || DEFAULT_CONFIG.terminal,
-    });
-    window.history.replaceState(null, '', nextUrl);
-    bootstrapWorkbench();
-  });
-
-  els.btnRestoreDefaultAssistant.addEventListener('click', () => {
-    els.modalSwitchAssistant.classList.add('is-hidden');
-    const nextUrl = buildQueryUrl({
-      assistantNid: DEFAULT_CONFIG.assistantNid,
-      expertNid: '',
-      terminal: DEFAULT_CONFIG.terminal,
-    });
-    window.history.replaceState(null, '', nextUrl);
-    bootstrapWorkbench();
-  });
-
-  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-close-modal');
-      const modal = id ? document.getElementById(id) : null;
-      if (modal) modal.classList.add('is-hidden');
-    });
-  });
-
-  els.modalSwitchAssistant.addEventListener('click', (e) => {
-    if (e.target === els.modalSwitchAssistant) {
-      els.modalSwitchAssistant.classList.add('is-hidden');
-    }
-  });
-
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      els.modalSwitchAssistant.classList.add('is-hidden');
+      if (!els.viewSetup.classList.contains('is-hidden')) setup.escape();
       setSidebarOpen(false);
     }
   });
