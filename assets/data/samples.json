@@ -17,6 +17,7 @@
   "samples": [
     {
       "id": "flood-drill",
+      "group": "剧情与决策",
       "title": "夜雨 · 社区防汛应急演练",
       "play": "沉浸叙事",
       "summary": "学生扮演社区值班员，跟着剧情走完四幕，在关键一刻做出抉择。",
@@ -25,6 +26,7 @@
     },
     {
       "id": "storm-six-hours",
+      "group": "剧情与决策",
       "title": "暴雨升级六小时",
       "play": "情境决策",
       "summary": "学生担任应急值班员，在六个时间点上做决定，得分和失误决定结局。",
@@ -33,6 +35,7 @@
     },
     {
       "id": "data-export",
+      "group": "剧情与决策",
       "title": "个人信息出境 · 合规处置台",
       "play": "原文案例决策",
       "summary": "基于课程知识库做成：学生担任合规负责人，在五个处置节点上做决定，每一步都能查到课程原文出处。",
@@ -40,7 +43,17 @@
       "link": "https://apps.polymas.com/site/s/RPgqdfXV/index.html"
     },
     {
+      "id": "dorm-groupchat-roleplay",
+      "group": "剧情与决策",
+      "title": "消失的室友 · 心理剧本杀",
+      "play": "群聊剧本",
+      "summary": "学生扮演室友，在群聊和私聊里回应同伴、收集求助信号，做出抉择走向不同结局。",
+      "borrow": "分幕推进，每幕在旁白、群聊、私聊三处选话回应；对方的心境条随措辞升降；幕末答对一道情境题才发线索卡、解锁下一幕；临近结尾三选一对应三种结局，再给复盘和正误话术对照",
+      "link": "https://prod-polymas-oss.polymas.com/polymas-basic-resource/202610/6acc9de0e4b03f3c10324934.html"
+    },
+    {
       "id": "pacu-hypoxia",
+      "group": "问诊与推演",
       "title": "PACU 拔管后低氧血症",
       "play": "临床推演",
       "summary": "学生跟着患者的病情变化，看监测数据、判断原因、选择处置。",
@@ -48,12 +61,76 @@
       "link": "https://apps.polymas.com/html/s/PL0v45zM/index.html"
     },
     {
+      "id": "tcm-consultation-trust",
+      "group": "问诊与推演",
+      "title": "问诊，从第一句话开始",
+      "play": "问诊对话",
+      "summary": "学生扮演接诊医生，逐句挑选问法向患者问诊，再开检查、辨证开方并拿到复盘评分。",
+      "borrow": "每轮三选一问法，问得生硬会扣患者信任值，没问到的信息不给；右侧病历要点随提问逐格点亮；中途插入费用顾虑和突发头晕两个处置题；结束页给总分、分项条和按分值排序的漏问清单",
+      "link": "https://apps.polymas.com/html/s/c411MPUR/index.html"
+    },
+    {
+      "id": "field-clinic-pest-control",
+      "group": "问诊与推演",
+      "title": "烟田急诊室 · 绿色防控决策",
+      "play": "田间接诊",
+      "summary": "学生扮演植保员，问诊虫情、在地图上找天敌、鉴定益害虫，再拿出防控方案。",
+      "borrow": "四关各换一种操作：单选问诊、按季节线索在地图上点选位置、把照片拖进两类框、填参数定方案；健康值随对错增减，可求助一次；结尾出评级、能力雷达、错题复盘和一份建议书",
+      "link": "https://apps.polymas.com/html/s/8qU8Zdbs/index.html"
+    },
+    {
+      "id": "cpu-system-sandbox",
+      "group": "动手操作",
+      "title": "整机沙盘实验室",
+      "play": "搭建运行",
+      "summary": "学生把五大部件拖进整机空位，看数据跑通全程，再调部件性能找出瓶颈。",
+      "borrow": "三站递进：按空位的职能说明拖放部件，放错即时提示并计数；全部放对后整机自动运行，数据沿总线逐环节高亮；最后逐个调节部件性能，实时显示总用时、瓶颈部件和对比图",
+      "link": "https://prod-polymas-oss.polymas.com/polymas-basic-resource/202611/6aebe239e4b0b462d2335ca5.html"
+    },
+    {
+      "id": "overlock-threading-drag",
+      "group": "动手操作",
+      "title": "穿线奇旅 · 包缝机穿线",
+      "play": "拖线穿孔",
+      "summary": "学生按正确顺序把线头拖进包缝机的各个孔位，穿错弹回，三条线穿完通关。",
+      "borrow": "在设备示意图上标出孔位，学生拖动线头到下一个点；对了线沿路径画出，错了弹回并计失误，不提示下一点，可花提示求助；先卡通图后实拍视角两关，按用时和失误给星级",
+      "link": "https://prod-polymas-oss.polymas.com/polymas-basic-resource/202611/6af69adee4b0a0451c881d3a.html"
+    },
+    {
+      "id": "mcu-fault-diagnosis",
+      "group": "动手操作",
+      "title": "单片机排故实验台",
+      "play": "故障排查",
+      "summary": "学生先看灯正常闪烁，再面对灯不亮的故障，采集波形取证并选择修复办法。",
+      "borrow": "左侧实验台、右侧分步任务卡。五步排故：看正常现象、注入随机故障、点按钮采集证据、根据观察结果二选一修复、复测确认。每步只亮一个主按钮，故障点在图上标出",
+      "link": "https://apps.polymas.com/html/s/6frjLYTL/index.html"
+    },
+    {
+      "id": "syndrome-meal-planner",
+      "group": "动手操作",
+      "title": "食医一日",
+      "play": "辨证配餐",
+      "summary": "学生读来客病情做辨证，从食材库挑料定克数配一餐，再选食疗方提交评分。",
+      "borrow": "先下结论并勾选病例证据，再从分类食材库挑料调克数，侧栏营养账本实时对照目标值；另选一道食疗方并答组方题；提交后按营养和中医两项打分，达标解锁下一关，可换来客重玩",
+      "link": "https://apps.polymas.com/html/s/mj6Wluop/index.html"
+    },
+    {
       "id": "six-halls",
+      "group": "闯关与配对",
       "title": "峥嵘绵阳 · 六馆闯关",
       "play": "闯关游戏",
       "summary": "学生操控人物横向闯关，边收集知识卷轴边答题，盖章过馆。",
       "borrow": "横版卷轴关卡，每一关对应一个主题；人物移动、跳跃，碰到题箱才出题；知识卷轴、答题、过关分别计分，失误只退回起点不丢进度；键盘和手机按键都能玩",
       "link": "https://apps.polymas.com/html/s/7ajnpJbu/index.html"
+    },
+    {
+      "id": "colosseum-seat-sorting",
+      "group": "闯关与配对",
+      "title": "斗兽场的荣耀一日",
+      "play": "分区落座",
+      "summary": "学生以罗马公民身份闯四站，把观众按身份安排到看台各层，集齐碎片领取学习报告。",
+      "borrow": "先点人物卡，再点分区示意图上的层级落座；选对当场写出依据，选错提示往哪个方向想；配合术语与作用两两配对、末站问答；每站得一块碎片拼成盾牌，结局按总分给称号和逐站成绩",
+      "link": "https://prod-polymas-oss.polymas.com/polymas-basic-resource/202611/6af52381e4b009eeb1a48e0d.html"
     }
   ]
 }

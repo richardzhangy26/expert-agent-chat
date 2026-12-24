@@ -36,7 +36,7 @@ import {
   renewSessionId,
   saveActiveTurn,
 } from './session.js';
-import { firstBlank, loadLibrary, samplePrompt } from './samples.js';
+import { firstBlank, groupSamples, loadLibrary, samplePrompt } from './samples.js';
 import {
   applyFrame,
   currentBusinessProgress,
@@ -147,7 +147,7 @@ const els = {
   starterLabel: document.getElementById('starterLabel'),
   starterPromptGrid: document.getElementById('starterPromptGrid'),
   sampleSection: document.getElementById('sampleSection'),
-  sampleGrid: document.getElementById('sampleGrid'),
+  sampleGroups: document.getElementById('sampleGroups'),
   messageList: document.getElementById('messageList'),
   btnScrollBottom: document.getElementById('btnScrollBottom'),
 
@@ -369,6 +369,20 @@ function sampleCard(sample) {
   return card;
 }
 
+function sampleGroup({ name, items }, index) {
+  const group = makeEl('details', 'sample-group');
+  group.open = index === 0;
+  const summary = makeEl('summary');
+  summary.append(
+    makeEl('span', 'sample-group-name', `${name}（${items.length}）`),
+    makeEl('span', 'sample-group-plays', items.map((s) => s.play).join('、'))
+  );
+  const grid = makeEl('div', 'sample-grid');
+  grid.append(...items.map(sampleCard));
+  group.append(summary, grid);
+  return group;
+}
+
 function trainingStarters() {
   return state.config.terminal === 'TEACHER' && TRAINING_STARTERS.get(state.selectedExpertNid);
 }
@@ -386,7 +400,7 @@ function renderStarterPrompts() {
         attachments.count ? fillComposer(prompt) : sendPrompt(prompt))))
   );
   els.sampleSection.classList.toggle('is-hidden', !library?.samples.length);
-  els.sampleGrid.replaceChildren(...(library?.samples || []).map(sampleCard));
+  els.sampleGroups.replaceChildren(...groupSamples(library?.samples || []).map(sampleGroup));
 }
 
 function scrollFeedToBottom(smooth = false) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { firstBlank, normalizeLibrary, samplePrompt } from '../assets/js/samples.js';
+import { firstBlank, groupSamples, normalizeLibrary, samplePrompt } from '../assets/js/samples.js';
 
 const raw = JSON.parse(readFileSync(new URL('../assets/data/samples.json', import.meta.url), 'utf8'));
 
@@ -31,7 +31,17 @@ test('定位第一个要填的空，没有空时返回末尾', () => {
   assert.deepEqual(firstBlank('没有空'), [3, 3]);
 });
 
-test('丢弃链接不在 apps.polymas.com 或编号不合法的条目', () => {
+test('正式样例按类别分组，不丢条目，类别不重复', () => {
+  const { samples } = normalizeLibrary(raw);
+  const groups = groupSamples(samples);
+  assert.deepEqual(groups.map((g) => [g.name, g.items.length]),
+    [['剧情与决策', 4], ['问诊与推演', 3], ['动手操作', 4], ['闯关与配对', 2]]);
+  assert.deepEqual(groups.flatMap((g) => g.items), samples);
+  assert.deepEqual(groupSamples([{ id: 'a' }]), [{ name: '其他样例', items: [{ id: 'a' }] }]);
+  assert.deepEqual(groupSamples([]), []);
+});
+
+test('丢弃链接不在平台域名或编号不合法的条目', () => {
   const ok = raw.samples[0];
   const library = normalizeLibrary({
     ...raw,
@@ -39,6 +49,9 @@ test('丢弃链接不在 apps.polymas.com 或编号不合法的条目', () => {
       ok,
       { ...ok, link: 'https://evil.example/x' },
       { ...ok, link: 'javascript:alert(1)' },
+      { ...ok, link: 'https://prod-polymas-oss.polymas.com.evil.example/a/b.html' },
+      { ...ok, link: 'https://prod-polymas-oss.polymas.com/a/b.exe' },
+      { ...ok, link: 'https://prod-polymas-oss.polymas.com/a/b.html?next=//evil.example' },
       { ...ok, id: '../../secret' },
     ],
   });
