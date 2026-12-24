@@ -14,6 +14,14 @@ function defaultStorage() {
   }
 }
 
+function localStore() {
+  try {
+    return globalThis.localStorage || null;
+  } catch {
+    return null;
+  }
+}
+
 function read(key, storage) {
   try {
     const value = storage?.getItem(PREFIX + key);
@@ -65,6 +73,15 @@ export function getActiveTurn(key, storage = defaultStorage()) {
 
 export function clearActiveTurn(key, storage = defaultStorage()) {
   write(`turn.${key}`, null, storage);
+}
+
+/** 发送选项跨标签页保留，因此用 localStorage。 */
+export function saveOptions(key, options, storage = localStore()) {
+  write(`options.${key}`, options, storage);
+}
+
+export function recallOptions(key, storage = localStore()) {
+  return read(`options.${key}`, storage);
 }
 
 export function rememberForm(formId, answers, storage = defaultStorage()) {

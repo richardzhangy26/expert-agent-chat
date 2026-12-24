@@ -14,9 +14,12 @@
 | `materials.html`、`assets/js/materials.js` | 课程素材检索页 |
 | `assets/js/expert-api.js` | 平台接口，登录态取自同站 Cookie |
 | `assets/js/config.js` | 默认助教、终端、断线续接策略 |
-| `assets/js/session.js` | 每个分页随机生成会话 ID |
+| `assets/js/session.js` | 每个分页随机生成会话 ID；发送选项存在本机浏览器 |
+| `assets/js/composer-menu.js` | 输入框的 `@`、`/` 选单 |
+| `assets/js/send-options.js` | 模型、模式、极速、技能的取舍规则 |
 | `assets/js/forms.js` | `ask_user_question` 表单 |
 | `assets/data/` | 样例库与封面图 |
+| `GLOSSARY.md` | 用词约定 |
 | `tests/` | 单元测试、本机模拟服务、浏览器联调 |
 
 ## 本机运行
@@ -38,6 +41,17 @@ python3 tests/mock_server.py
 # 打开 http://127.0.0.1:8765/index.html?apiBase=/api
 ```
 
+## 输入框
+
+| 操作 | 作用 |
+|---|---|
+| `@` | 切到该专家的对话，并带上已输入的文字 |
+| `/` | 选一个技能，只用于下一条消息；仅主助教对话可用 |
+| 模式 | Auto 直接完成；Plan 先规划、确认后执行 |
+| 模型、极速 | 仅主助教对话可选，两者互斥 |
+
+选择按「账号＋助教＋专家」记在本机浏览器。助教在平台关闭了模型或模式切换时，对应选单不显示。
+
 ## 网址参数
 
 | 参数 | 作用 |
@@ -57,6 +71,8 @@ python3 tests/e2e_browser.py samples    # 只跑指定场景
 
 ## 维护须知
 
+- **专家不能换模型。** 实测专家只用平台上配置的模型，请求里的 `modelName` 不起作用；要换得到平台改专家配置。
+- **错误的模型名不会报错。** 平台会照常回复，所以只能传模型列表里有的 `modelCode`。
 - **会话 ID 不能固定，也不要放进网址。** 平台只按会话 ID 区分上下文，不核对账号；两个人用同一个 ID 会读到对方的对话。
 - **不要直接改 `assets/data/`。** 它由专家包「HTML教学创意专家」的 `样例库.json` 经 `scripts/sync_samples.py <本目录>` 生成，直接改会在下次同步时被覆盖。
 - **发布包只含 `index.html`、`materials.html` 和 `assets/`。** 每次发布都会产生新的直接链接，旧链接停在旧版，对外请用短链。

@@ -7,9 +7,6 @@ export const DEFAULT_CONFIG = {
 
 export const DEFAULT_API_BASE = 'https://cloudapi.polymas.com';
 
-// 模型下拉：参数是否真的生效无法验证（传不存在的模型名也照常回复），默认不显示。
-export const FEATURES = Object.freeze({ modelPicker: false });
-
 /*
  * 断线续接：只有“连续且没收到任何事件”的尝试才计入 delaysMs 的次数；
  * 收到过事件（含心跳）就清零并续接。自动续接总时长超过 maxTotalMs 后改为手动。
