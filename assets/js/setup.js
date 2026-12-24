@@ -1,0 +1,112 @@
+import { parseAssistantInput, LIGHT_TRAINING, FULL_TRAINING } from './config.js';
+import { fetchAssistantConfig, fetchCurrentUser } from './expert-api.js';
+import { recallAssistant } from './session.js';
+import { createTutorial } from './tutorial.js';
+
+const GUIDE_EXPERTS = [
+  ['LrHWFazpXv', 'HTML教学创意专家'],
+  [LIGHT_TRAINING, '训练专家--轻量版'],
+  [FULL_TRAINING, '训练专家--完整版'],
+];
+
+export function expertStatus({ experts, disabledNids }, nid) {
+  const expert = experts.find(item => item.agentNid === nid);
+  if (expert) return expert.teacherEnabled ? '已启用' : '请核对教师权限';
+  return disabledNids.includes(nid) ? '未启用' : '未检测到';
+}
+
+export function createSetup(enter, back) {
+  const el = id => document.getElementById(id);
+  const tutorial = createTutorial();
+  const input = el('inputAssistantNid');
+  const remember = el('rememberAssistant');
+  const submit = el('connectAssistant');
+  const cancel = el('cancelSetup');
+  const error = el('switchAssistantError');
+  const retry = el('checkAgain');
+  let checked, apiBase, revision = 0;
+
+  function display(result) {
+    checked = result;
+    const config = result?.config;
+    const list = el('expertChecks');
+    list.replaceChildren();
+    let enabled = 0;
+    for (const [nid, name] of GUIDE_EXPERTS) {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      const badge = document.createElement('small');
+      label.textContent = name;
+      const status = config ? expertStatus(config, nid) : '';
+      badge.textContent = status;
+      if (status === '已启用') {
+        item.className = 'enabled';
+        enabled++;
+      } else if (config) item.className = 'missing';
+      item.append(label, badge);
+      list.append(item);
+    }
+    const complete = enabled === GUIDE_EXPERTS.length;
+    el('checkTitle').textContent = config ? config.assistant.name : '需要添加的专家';
+    retry.hidden = !config;
+    el('checkInfo').textContent = !config ? '只读取配置，不会修改你的主智能体。'
+      : complete ? '三位专家均已启用，可以进入工作台。' : '可先进入工作台，补充配置后再重新检查。';
+    submit.textContent = !config ? '检查专家配置' : complete ? '进入工作台' : '继续进入';
+    error.hidden = true;
+  }
+
+  async function check() {
+    display(null);
+    const nid = parseAssistantInput(input.value);
+    const attempt = ++revision;
+    try {
+      if (!nid) throw new Error('请输入主智能体 NID 或 PDS 主智能体详情链接。');
+      input.readOnly = submit.disabled = true;
+      submit.textContent = '正在检查…';
+      const user = await fetchCurrentUser(apiBase);
+      if (attempt !== revision) return;
+      const config = await fetchAssistantConfig(apiBase, nid);
+      if (attempt !== revision) return;
+      display({ config, userNid: user.userNid });
+    } catch (err) {
+      if (attempt !== revision) return;
+      error.hidden = false;
+      error.textContent = err.isAuthError ? '请先通过上方「前往 PDS 配置」登录，再回来检查。' : err.message;
+      submit.textContent = '检查专家配置';
+    } finally {
+      if (attempt === revision) input.readOnly = submit.disabled = false;
+    }
+  }
+
+  function close() {
+    revision++;
+    tutorial.stop();
+  }
+  function cancelSetup() {
+    if (cancel.hidden) return;
+    close();
+    back();
+  }
+  el('switchAssistantForm').onsubmit = event => {
+    event.preventDefault();
+    if (!checked) return check();
+    close();
+    enter(checked.config.assistant.nid, checked.userNid, remember.checked);
+  };
+  el('locateNid').onclick = tutorial.showNid;
+  input.oninput = () => display(null);
+  retry.onclick = check;
+  cancel.onclick = cancelSetup;
+  return {
+    open(base, current, userNid, canReturn) {
+      apiBase = base;
+      input.value = current || '';
+      input.readOnly = submit.disabled = false;
+      remember.checked = !current || (userNid && recallAssistant(userNid) === current);
+      cancel.hidden = !canReturn;
+      display(null);
+      tutorial.start();
+    },
+    escape() { if (!tutorial.shrink()) cancelSetup(); },
+  };
+}

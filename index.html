@@ -3,11 +3,74 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>专家智能体工作台 · AGI比特君</title>
+  <title>专家智能体工作台</title>
   <link rel="stylesheet" href="./assets/css/styles.css">
+  <link rel="stylesheet" href="./assets/css/setup.css">
 </head>
 <body>
   <div id="app" class="app-shell">
+    <main id="viewSetup" class="setup is-hidden">
+      <header class="setup-head">
+        <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#1659d5"/><path d="m7 13 9-5 9 5-9 5zM7 18l9 5 9-5" stroke="white" fill="none" stroke-linejoin="round" stroke-width="2.2"/></svg>专家智能体工作台</strong>
+        <a href="https://pds.polymas.com/agent" target="_blank" rel="noopener noreferrer">前往 PDS 配置 ↗</a>
+      </header>
+      <div class="setup-inner">
+        <h1>连接你的 V5 助教或小管家</h1>
+        <p class="setup-lead">首次使用，先在 PDS 添加三位专家。已配置好？直接填写主智能体 NID。</p>
+        <div class="setup-grid">
+          <section class="tutorial" aria-label="专家配置教程">
+            <div id="demo">
+              <div class="lesson-heading">
+                <span id="stepNumber"></span>
+                <div><h2 id="stepTitle"></h2><p id="stepHint"></p></div>
+              </div>
+              <div class="scene">
+                <div id="camera">
+                  <img id="guideImage" alt="">
+                  <div id="urlExample" hidden>
+                    <div>浏览器地址栏</div>
+                    <code>pds.polymas.com/agent/detail?nid=<b>DemoNid123</b>&amp;type=…</code>
+                    <strong>复制整条链接，或只复制高亮的 NID</strong>
+                  </div>
+                  <div id="formExample" hidden>
+                    <strong>主智能体 NID 或详情链接</strong>
+                    <div>DemoNid123</div>
+                    <span>✓　记住我的选择</span>
+                    <b>检查专家配置　→</b>
+                  </div>
+                  <div id="focusBox"></div>
+                  <svg id="pointer" viewBox="0 0 32 36" aria-hidden="true"><path d="M3 2l25 18-12 2-6 11Z" fill="#132644" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+            </div>
+            <nav id="stepTrack" aria-label="跳转教程步骤"></nav>
+            <div class="player">
+              <button id="prevStep" aria-label="上一步">‹</button>
+              <button id="playGuide" aria-label="暂停"></button>
+              <button id="nextStep" aria-label="下一步">›</button>
+              <button id="replayGuide">↻ 重播</button>
+              <a href="./assets/guide/tutorial.gif" download="专家工作台使用教程.gif">下载 GIF ↓</a>
+              <button id="expandGuide" aria-label="放大教程" title="放大教程"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button>
+            </div>
+          </section>
+          <form id="switchAssistantForm" class="connection">
+            <h2>连接主智能体</h2>
+            <label for="inputAssistantNid">主智能体 NID 或详情链接</label>
+            <input id="inputAssistantNid" type="text" placeholder="粘贴 NID 或 PDS 详情页链接" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+            <div class="remember-line">
+              <label><input id="rememberAssistant" type="checkbox" checked>记住我的选择</label>
+              <button type="button" id="locateNid">在哪里找 NID？</button>
+            </div>
+            <div id="switchAssistantError" role="alert" hidden></div>
+            <div class="check-title"><strong id="checkTitle">需要添加的专家</strong><button type="button" id="checkAgain" hidden>重新检查</button></div>
+            <ul id="expertChecks"></ul>
+            <p id="checkInfo" role="status"></p>
+            <button id="connectAssistant" type="submit">检查专家配置</button>
+            <button id="cancelSetup" type="button" hidden>返回当前对话</button>
+          </form>
+        </div>
+      </div>
+    </main>
     <!-- Loading Screen -->
     <section id="viewLoading" class="state-screen" aria-live="polite">
       <div class="state-card">
@@ -113,7 +176,7 @@
         </div>
 
         <div class="sidebar-footer">
-          <a class="btn btn-secondary" style="width:100%;margin-bottom:10px;text-decoration:none" href="./materials.html">课程素材检索 ↗</a>
+          <a class="btn btn-secondary" style="width:100%;margin-bottom:10px;text-decoration:none" id="openMaterials">课程素材检索 ↗</a>
           <div class="sidebar-btn-grid">
             <button id="btnLoadHistory" class="btn btn-secondary btn-sm" type="button">拉取历史</button>
             <button id="btnNewSession" class="btn btn-secondary btn-sm" type="button">新建会话</button>
@@ -121,7 +184,7 @@
             <button id="btnExportJson" class="btn btn-ghost btn-sm" type="button">导出 JSON</button>
           </div>
           <div class="sidebar-footer-meta">
-            <button id="btnOpenSwitchAssistant" class="text-link-btn" type="button">切换助教 NID</button>
+            <button id="btnOpenSwitchAssistant" class="text-link-btn" type="button">切换助教 / 教程</button>
             <span id="sidebarAssistantNid" class="nid-tag"></span>
           </div>
         </div>
@@ -211,33 +274,6 @@
         </footer>
       </div>
     </section>
-
-    <!-- Switch Assistant NID Modal -->
-    <div id="modalSwitchAssistant" class="modal-mask is-hidden" role="dialog" aria-modal="true" aria-labelledby="modalSwitchTitle">
-      <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <h2 id="modalSwitchTitle" class="modal-title">切换助教 / 主智能体</h2>
-            <p class="modal-sub">输入你在 Polymas 有权限访问的助教 NID，将自动读取该助教及其全部已启用专家</p>
-          </div>
-          <button class="icon-btn" data-close-modal="modalSwitchAssistant" type="button" aria-label="关闭">✕</button>
-        </div>
-        <form id="switchAssistantForm" class="modal-body">
-          <label class="field-group">
-            <span class="field-label">助教 NID（toNid）</span>
-            <input id="inputAssistantNid" class="field-input" type="text" placeholder="例如：8nowUt7f6U" autocomplete="off">
-          </label>
-          <p id="switchAssistantError" class="field-error is-hidden"></p>
-          <div class="modal-footer modal-footer-between">
-            <button id="btnRestoreDefaultAssistant" class="btn btn-ghost" type="button">恢复默认 AGI比特君</button>
-            <div class="modal-footer-right">
-              <button class="btn btn-secondary" data-close-modal="modalSwitchAssistant" type="button">取消</button>
-              <button class="btn btn-primary" type="submit">加载助教</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
 
     <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   </div>

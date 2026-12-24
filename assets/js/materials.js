@@ -1,13 +1,16 @@
-import { DEFAULT_API_BASE as api } from './config.js';
+import { isValidId, pageUrl, DEFAULT_API_BASE as api } from './config.js';
 import { fetchAssistantConfig, fetchCurrentUser, streamExpertChat } from './expert-api.js';
 import { FIXED, prepareQuestion, resolveCourse, readEvidence, verifyIdentity } from './course.js';
 import { conversationKey, getSessionId } from './session.js';
 
 const el = id => document.getElementById(id);
+const assistantNid = new URLSearchParams(location.search).get('assistantNid')?.trim();
+const connected = isValidId(assistantNid);
+document.querySelector('nav a').href = pageUrl('index.html', connected ? assistantNid : '');
 let course = null;
 let account = '';
 let busy = false;
-let invalid = false;
+let invalid = !connected;
 let controller;
 let revision = 0;
 
@@ -84,7 +87,7 @@ async function restore() {
   const previous = course;
   if (!invalid && await checkAccount() && previous && !invalid) {
     try {
-      const fresh = await resolveCourse(previous.courseId, undefined, account);
+      const fresh = await resolveCourse(previous.courseId, assistantNid, account);
       if (['term','role','kb','courseAssistant','courseName'].some(k => fresh[k] !== previous[k]))
         throw new Error('课程状态已变化');
     } catch {
@@ -112,7 +115,7 @@ el('lookup').addEventListener('submit', e => {
   run(async () => {
     resetCourse();
     notice('正在校验身份、课程和库的对应关系…');
-    const value = await resolveCourse(el('course').value, undefined, account);
+    const value = await resolveCourse(el('course').value, assistantNid, account);
     if (invalid) return;
     course = value;
     el('summary').textContent = [course.courseName,course.term && '学期 ' + course.term,course.count + ' 条库内资源'].filter(Boolean).join('　·　');
@@ -145,7 +148,7 @@ el('question').addEventListener('submit', e => {
     }});
     Object.assign(result,proof);
     if (!await checkAccount()) return;
-    const after = await resolveCourse(course.courseId, undefined, account);
+    const after = await resolveCourse(course.courseId, assistantNid, account);
     if (invalid || after.kb !== course.kb || after.role !== course.role ||
         after.courseAssistant !== course.courseAssistant || after.term !== course.term)
       throw new Error('目标课程或权限已变化，未展示材料。');
@@ -154,11 +157,11 @@ el('question').addEventListener('submit', e => {
       verified = await readEvidence(course,result);
     } catch {
       notice(result.terminalEvent === 'ALL_FINISHED'
-        ? '未能确认本轮回答与本课引用的一致性，未展示材料。请在固定助教会话中核对。'
-        : '本轮未完成，请查看固定助教的历史记录。不会自动重发。',true);
+        ? '未能确认本轮回答与本课引用的一致性，未展示材料。请在当前助教会话中核对。'
+        : '本轮未完成，请查看当前助教的历史记录。不会自动重发。',true);
       return;
     }
-    const final = await resolveCourse(course.courseId, undefined, account);
+    const final = await resolveCourse(course.courseId, assistantNid, account);
     if (invalid || final.role !== course.role || final.kb !== course.kb ||
         final.courseAssistant !== course.courseAssistant || final.term !== course.term)
       throw new Error('目标课程或绑定范围已变化，未展示材料。');
@@ -180,9 +183,17 @@ el('question').addEventListener('submit', e => {
     notice('引用已对应本课。选用前请对照原页核实摘录和页码。');
   });
 });
-run(async () => {
-  const host = await fetchAssistantConfig(api,FIXED.assistantNid);
+if (!connected) {
+  update();
+  el('identity').textContent = '未连接主智能体';
+  notice('请先返回专家工作台，填写主智能体 NID。', true);
+} else run(async () => {
+  const host = await fetchAssistantConfig(api,assistantNid);
   const expert = host.experts.find(x => x.agentNid === FIXED.expertNid && x.teacherEnabled);
-  if (!expert) throw new Error('当前固定助教未启用目标专家。');
+  if (host.assistant.nid !== assistantNid || !expert) {
+    invalid = true;
+    notice('当前助教未启用课程素材检索专家，请先在 PDS 添加并启用。', true);
+    return;
+  }
   el('route').textContent = host.assistant.name + ' / ' + expert.name + '　·　换课时不切换助教或专家';
 });

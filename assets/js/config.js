@@ -1,5 +1,8 @@
+export const LIGHT_TRAINING = 'TejRMCbYQw';
+export const FULL_TRAINING = 'CH0Mnvas2S';
+
 export const DEFAULT_CONFIG = {
-  assistantNid: '8nowUt7f6U',
+  assistantNid: '',
   expertNid: '',
   terminal: 'TEACHER',
   bizCode: 'hike_teach_center',
@@ -48,7 +51,7 @@ export function resolveConfigFromLocation(search = window.location.search) {
   const apiBase = sanitizeApiBase(params.get('apiBase'));
 
   const assistantNid = assistantParam || DEFAULT_CONFIG.assistantNid;
-  if (!isValidId(assistantNid)) {
+  if (assistantNid && !isValidId(assistantNid)) {
     throw new Error('URL 参数中的 assistantNid 格式无效');
   }
 
@@ -76,7 +79,7 @@ export function resolveConfigFromLocation(search = window.location.search) {
 export function buildQueryUrl({ assistantNid, expertNid, terminal }) {
   const url = new URL(window.location.href);
 
-  if (assistantNid && assistantNid !== DEFAULT_CONFIG.assistantNid) {
+  if (assistantNid) {
     url.searchParams.set('assistantNid', assistantNid);
   } else {
     url.searchParams.delete('assistantNid');
@@ -95,4 +98,28 @@ export function buildQueryUrl({ assistantNid, expertNid, terminal }) {
   }
 
   return url.toString();
+}
+
+// 只提取平台详情页的主智能体编号，不访问粘贴的地址。
+export function parseAssistantInput(input) {
+  const raw = input.trim();
+  if (isValidId(raw)) return raw;
+  let url;
+  try { url = new URL(raw.startsWith('pds.polymas.com/') ? 'https://' + raw : raw); } catch { return ''; }
+  const types = ['AI_COURSE_REPRESENTATIVE', 'AI_TEACHING_ASSISTANT'];
+  const params = url.searchParams;
+  if (url.origin !== 'https://pds.polymas.com' || !/^\/agent\/detail\/?$/.test(url.pathname) ||
+      params.getAll('nid').length !== 1 || params.getAll('type').some(type => !types.includes(type))) return '';
+  const nid = params.get('nid').trim();
+  return isValidId(nid) ? nid : '';
+}
+
+export function pageUrl(page, assistantNid) {
+  const url = new URL(page, window.location.href);
+  const current = new URL(window.location.href);
+  for (const key of ['apiBase', 'bizCode', 'terminal', 'siteNid', 'bizType', 'bizId']) {
+    if (current.searchParams.has(key)) url.searchParams.set(key, current.searchParams.get(key));
+  }
+  if (assistantNid) url.searchParams.set('assistantNid', assistantNid);
+  return url.href;
 }
