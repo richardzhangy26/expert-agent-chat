@@ -769,6 +769,130 @@ def training_starters(app, tag):
         assert [r['body']['metaData']['subAgentNIds'] for r in calls('chat/stream')] == [[light]]
 
 
+def attachment_send_failure(app, tag):
+    """平台明确拒绝时退回附件和文字，重发不重复上传；期间新加的文件不被覆盖。"""
+    page = app.page
+    app.open()
+    box = page.locator('#composerInput')
+    cards = page.locator('.attachment-card')
+    text_file = {'name': '需求.txt', 'mimeType': 'text/plain', 'buffer': b'test'}
+    held = []
+
+    def hold(route):
+        held.append(route)
+
+    def send_and_hold():
+        count = len(held)
+        page.locator('#btnSend').click()
+        expect(cards).to_have_count(0)
+        expect(box).to_have_value('')
+        for _ in range(50):
+            if len(held) > count:
+                return held[-1]
+            page.wait_for_timeout(50)
+        raise AssertionError('没有发出对话请求')
+
+    page.route('**/chat/stream', hold)
+    page.locator('#attachmentInput').set_input_files(text_file)
+    box.fill('请看附件')
+    send_and_hold().fulfill(status=500, json={'code': 500, 'msg': '模拟拒绝'})
+    expect(app.feed).to_contain_text('模拟拒绝')
+    expect(cards).to_have_count(1)
+    expect(cards).to_contain_text('已上传')
+    expect(box).to_have_value('请看附件')
+
+    # 等待期间切到别的专家：附件退回原会话，不出现在当前专家
+    route = send_and_hold()
+    page.locator('#expertList [data-expert-nid="expertCase1"]').click()
+    route.fulfill(status=500, json={'code': 500, 'msg': '模拟拒绝'})
+    page.wait_for_timeout(300)
+    expect(cards).to_have_count(0)
+    expect(box).to_have_value('')
+    page.locator('#btnSelectAutoRouter').click()
+    expect(cards).to_have_count(1)
+
+    # 等待期间加了新文件：保留新文件
+    box.fill('再试一次')
+    route = send_and_hold()
+    page.locator('#attachmentInput').set_input_files({**text_file, 'name': '新文件.txt'})
+    route.fulfill(status=500, json={'code': 500, 'msg': '模拟拒绝'})
+    expect(page.locator('#btnStop')).to_be_hidden()
+    expect(cards).to_have_count(1)
+    expect(cards).to_contain_text('新文件.txt')
+    assert len(calls('easy/upload')) == 1
+
+    # 网络中断时平台可能已收到：不退回，保留续接入口
+    route = send_and_hold()
+    route.abort()
+    expect(app.feed).to_contain_text('继续接收')
+    expect(cards).to_have_count(0)
+
+    page.unroute('**/chat/stream', hold)
+    page.locator('#attachmentInput').set_input_files(text_file)
+    box.fill('最后一次')
+    page.locator('#btnSend').click()
+    expect(app.feed).to_contain_text('我是')
+    expect(cards).to_have_count(0)
+    req, = calls('chat/stream')
+    assert [f['fileName'] for f in req['body']['metaData']['fileInfos']] == ['需求.txt']
+
+
+def draft_survives_reset(app, tag):
+    """切换助教会重新初始化页面，训练草稿不能带到主助教，已发送的也不能再出现。"""
+    from unittest.mock import patch
+    light = 'TejRMCbYQw'
+    page = app.page
+    box = page.locator('#composerInput')
+
+    def pick():
+        page.locator(f'#expertList [data-expert-nid="{light}"]').click()
+
+    def restore_default():
+        page.locator('#btnOpenSwitchAssistant').click()
+        page.locator('#btnRestoreDefaultAssistant').click()
+        expect(page.locator('#viewLoading')).to_be_hidden()
+        expect(page.locator('#viewWorkbench')).to_be_visible()
+
+    with patch.dict(mock_server.EXPERTS, {light: '训练专家--轻量化'}):
+        app.open()
+        box.fill('共享草稿')
+        pick()
+        expect(box).to_have_value('')
+        page.locator('.starter-btn').nth(1).click()
+        draft = box.input_value()
+        assert '____' in draft
+        restore_default()
+        expect(box).to_have_value('共享草稿')
+        pick()
+        expect(box).to_have_value(draft)
+        box.press('Enter')  # 空白项检查仍然有效
+        assert box.evaluate('e => e.value.slice(e.selectionStart, e.selectionEnd)') == '____'
+        assert not calls('chat/stream')
+
+        # 初始化失败后重试，草稿仍归原专家
+        failing = '**/console/v1/get-current-user-detail'
+        page.route(failing, lambda route: route.fulfill(status=500, json={'code': 500, 'msg': '模拟失败'}))
+        page.locator('#btnOpenSwitchAssistant').click()
+        page.locator('#btnRestoreDefaultAssistant').click()
+        expect(page.locator('#viewAuth')).to_be_visible()
+        page.unroute(failing)
+        page.locator('#btnRetryAuth').click()
+        expect(page.locator('#viewWorkbench')).to_be_visible()
+        expect(box).to_have_value('共享草稿')
+        pick()
+        expect(box).to_have_value(draft)
+
+        box.fill('已经发送的内容')
+        page.locator('#btnSelectAutoRouter').click()
+        pick()
+        box.press('Enter')
+        expect(app.feed).to_contain_text('我是')
+        expect(page.locator('#btnStop')).to_be_hidden()
+        restore_default()
+        pick()
+        expect(box).to_have_value('')
+
+
 def sample_library(app, tag):
     """把正式样例库挂到模拟专家上，检查展示、填入输入框和切换专家。"""
     page = app.page
@@ -980,6 +1104,8 @@ SCENARIOS = {
     'files_desktop': (attachment_flow, {}),
     'files_mobile': (attachment_flow, {'viewport': MOBILE}),
     'files_isolation': (attachment_isolation, {}),
+    'files_send_failure': (attachment_send_failure, {}),
+    'draft_reset': (draft_survives_reset, {}),
     'starters_desktop': (training_starters, {}),
     'starters_mobile': (training_starters, {'viewport': MOBILE}),
     'process_desktop': (process_preview, {}),
