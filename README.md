@@ -21,12 +21,22 @@
 
 ## 本机运行
 
+接真实平台，不需要发布：
+
+```bash
+pip install browser_cookie3                    # 首次需要
+python3 tests/live_server.py                   # 换账号：--profile 1
+# 打开 http://127.0.0.1:8766/index.html
+```
+
+页面读本地文件，改完刷新即可；接口转发到平台，登录态取自本机 Chrome。对话和上传都是真实操作，会记在登录账号下。
+
+只用模拟数据，不访问平台：
+
 ```bash
 python3 tests/mock_server.py
 # 打开 http://127.0.0.1:8765/index.html?apiBase=/api
 ```
-
-模拟服务只绑定 127.0.0.1，不访问平台。真实接口要求页面位于 `*.polymas.com` 才能带上登录态，所以真实对话只能在发布后验证。
 
 ## 网址参数
 
@@ -40,6 +50,7 @@ python3 tests/mock_server.py
 
 ```bash
 node --test tests/*.test.mjs
+python3 tests/test_live_server.py       # 转发服务
 python3 tests/e2e_browser.py            # 全部场景，需要 playwright
 python3 tests/e2e_browser.py samples    # 只跑指定场景
 ```
