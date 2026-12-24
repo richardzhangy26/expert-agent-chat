@@ -3,6 +3,7 @@
 用法：python3 tests/e2e_browser.py [场景名 ...]   不带参数运行全部场景。
 """
 import io
+import itertools
 import json
 import os
 import re
@@ -910,6 +911,18 @@ def sample_library(app, tag):
     expect(cards).to_have_count(len(library["samples"]))
     expect(page.locator(".starter-btn")).to_have_text([p["label"] for p in library["prompts"]])
     page.wait_for_function("document.getElementById('messageFeed').scrollTop === 0")
+    # 只展开第一类；点标题能展开其他类
+    groups = page.locator(".sample-group")
+    sizes = [len(list(g)) for _, g in itertools.groupby(library["samples"], key=lambda s: s["group"])]
+    expect(groups).to_have_count(len(sizes))
+    expect(page.locator(".sample-card:visible")).to_have_count(sizes[0])
+    app.shot(f"{tag}-folded")
+    for i in range(1, len(sizes)):
+        groups.nth(i).locator("summary").click()
+        expect(page.locator(".sample-card:visible")).to_have_count(sum(sizes[:i + 1]))
+    assert no_overflow(app)
+    app.shot(f"{tag}-expanded")
+    page.locator("#messageFeed").evaluate("n => { n.scrollTop = 0; }")
     page.evaluate("document.querySelectorAll('.sample-thumb').forEach(n => { n.loading = 'eager'; })")
     page.wait_for_function("[...document.querySelectorAll('.sample-thumb')].every(n => n.complete && n.naturalWidth > 0)")
     link = cards.first.locator("a")
