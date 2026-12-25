@@ -18,41 +18,57 @@
         <h1>连接你的 V5 助教或小管家</h1>
         <p class="setup-lead">首次使用，先在 PDS 添加三位专家。已配置好？直接填写主智能体 NID。</p>
         <div class="setup-grid">
-          <section class="tutorial" aria-label="专家配置教程">
-            <div id="demo">
-              <div class="lesson-heading">
-                <span id="stepNumber"></span>
-                <div><h2 id="stepTitle"></h2><p id="stepHint"></p></div>
+          <div class="guide-pane">
+            <div class="guide-switch" role="group" aria-label="选择教程">
+              <button id="showCase" type="button" aria-pressed="true" aria-controls="casePanel">效果演示</button>
+              <button id="showSetup" type="button" aria-pressed="false" aria-controls="configPanel">配置教程</button>
+            </div>
+            <section id="casePanel" aria-label="HTML 教学案例">
+              <button class="case-cover" type="button" data-open-case aria-label="播放急救技能案例视频">
+                <img src="./assets/guide/case.jpg" alt="《黄金四分钟》心肺复苏互动网页演示">
+                <span class="case-play" aria-hidden="true">▶</span>
+              </button>
+              <div class="case-caption">
+                <h2>黄金四分钟：你是第一目击者</h2>
+                <p>看 HTML 教学创意专家如何从《急救技能》课程知识库找到原文，做成心肺复苏互动网页。</p>
               </div>
-              <div class="scene">
-                <div id="camera">
-                  <img id="guideImage" alt="">
-                  <div id="urlExample" hidden>
-                    <div>浏览器地址栏</div>
-                    <code>pds.polymas.com/agent/detail?nid=<b>DemoNid123</b>&amp;type=…</code>
-                    <strong>复制整条链接，或只复制高亮的 NID</strong>
+            </section>
+            <section id="configPanel" class="tutorial" aria-label="专家配置教程" hidden>
+              <div id="demo">
+                <div class="lesson-heading">
+                  <span id="stepNumber"></span>
+                  <div><h2 id="stepTitle"></h2><p id="stepHint"></p></div>
+                </div>
+                <div class="scene">
+                  <div id="camera">
+                    <img id="guideImage" alt="">
+                    <div id="urlExample" hidden>
+                      <div>浏览器地址栏</div>
+                      <code>pds.polymas.com/agent/detail?nid=<b>DemoNid123</b>&amp;type=…</code>
+                      <strong>复制整条链接，或只复制高亮的 NID</strong>
+                    </div>
+                    <div id="formExample" hidden>
+                      <strong>主智能体 NID 或详情链接</strong>
+                      <div>DemoNid123</div>
+                      <span>✓　记住我的选择</span>
+                      <b>检查专家配置　→</b>
+                    </div>
+                    <div id="focusBox"></div>
+                    <svg id="pointer" viewBox="0 0 32 36" aria-hidden="true"><path d="M3 2l25 18-12 2-6 11Z" fill="#132644" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
                   </div>
-                  <div id="formExample" hidden>
-                    <strong>主智能体 NID 或详情链接</strong>
-                    <div>DemoNid123</div>
-                    <span>✓　记住我的选择</span>
-                    <b>检查专家配置　→</b>
-                  </div>
-                  <div id="focusBox"></div>
-                  <svg id="pointer" viewBox="0 0 32 36" aria-hidden="true"><path d="M3 2l25 18-12 2-6 11Z" fill="#132644" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
                 </div>
               </div>
-            </div>
-            <nav id="stepTrack" aria-label="跳转教程步骤"></nav>
-            <div class="player">
-              <button id="prevStep" aria-label="上一步">‹</button>
-              <button id="playGuide" aria-label="暂停"></button>
-              <button id="nextStep" aria-label="下一步">›</button>
-              <button id="replayGuide">↻ 重播</button>
-              <a href="./assets/guide/tutorial.gif" download="专家工作台使用教程.gif">下载 GIF ↓</a>
-              <button id="expandGuide" aria-label="放大教程" title="放大教程"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button>
-            </div>
-          </section>
+              <nav id="stepTrack" aria-label="跳转教程步骤"></nav>
+              <div class="player">
+                <button id="prevStep" aria-label="上一步">‹</button>
+                <button id="playGuide" aria-label="暂停"></button>
+                <button id="nextStep" aria-label="下一步">›</button>
+                <button id="replayGuide">↻ 重播</button>
+                <a href="./assets/guide/tutorial.gif" download="专家工作台使用教程.gif">下载 GIF ↓</a>
+                <button id="expandGuide" aria-label="放大教程" title="放大教程"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button>
+              </div>
+            </section>
+          </div>
           <form id="switchAssistantForm" class="connection">
             <h2>连接主智能体</h2>
             <label for="inputAssistantNid">主智能体 NID 或详情链接</label>
@@ -205,6 +221,7 @@
           </div>
 
           <div class="topbar-right">
+            <button id="chatCase" type="button" class="btn btn-secondary btn-sm is-hidden" data-open-case>▶ 案例演示</button>
             <span id="topbarTerminalChip" class="terminal-chip">教师端</span>
             <span id="topbarUserChip" class="user-chip"></span>
           </div>
@@ -275,6 +292,15 @@
       </div>
     </section>
 
+    <dialog id="caseDialog" aria-labelledby="caseTitle">
+      <header>
+        <strong id="caseTitle">急救技能 · 黄金四分钟</strong>
+        <a href="./assets/guide/case.mp4" download="急救技能-HTML专家实操.mp4">下载视频</a>
+        <button type="button" aria-label="关闭视频">×</button>
+      </header>
+      <video controls playsinline preload="none" aria-label="HTML 教学创意专家实操，含中文旁白和字幕"></video>
+      <p role="alert" hidden>视频暂时无法加载，请下载后播放。</p>
+    </dialog>
     <div id="toastStack" class="toast-stack" aria-live="polite"></div>
   </div>
 
