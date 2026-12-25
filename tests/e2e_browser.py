@@ -65,7 +65,7 @@ class App:
             return route.continue_()
         if url.startswith("https://cloudapi.polymas.com/"):
             return self.forward(route)
-        if url.startswith("https://apps.polymas.com/site/s/"):
+        if url.startswith(("https://apps.polymas.com/site/s/", "https://prod-polymas-oss.polymas.com/")):
             return route.fulfill(body=PREVIEW_HTML, content_type="text/html; charset=utf-8")
         self.aborted.append(url)
         return route.abort()
@@ -561,6 +561,29 @@ def hostile_text(app, tag):
     expect(form.locator(".form-summary")).to_contain_text(mock_server.EVIL)
     assert app.page.evaluate("window.__xss === undefined"), "脚本注入"
     assert app.page.locator("#messageList img[src='x']").count() == 0
+
+
+def oss_artifact(app, tag):
+    app.open()
+    ask(app, "生成 OSS 网页")
+    card = app.feed.locator(".artifact-card")
+    expect(card).to_have_count(1)
+    expect(card.locator(".artifact-title")).to_have_text("批注转交测试")
+    assert no_overflow(app)
+    app.shot(f"{tag}-card")
+    with app.page.expect_popup() as opened:
+        card.get_by_role("link", name="打开网页").click()
+    expect(opened.value).to_have_url(mock_server.OSS_ARTIFACT)
+    opened.value.close()
+    card.locator("summary").click()
+    expect(card.locator("iframe")).to_have_attribute("src", mock_server.OSS_ARTIFACT)
+    expect(card.locator("iframe")).to_have_attribute("sandbox", "allow-scripts")
+    expect(card.frame_locator("iframe").locator("#p")).to_have_text("沙箱隔离")
+    card.scroll_into_view_if_needed()
+    assert no_overflow(app)
+    app.shot(f"{tag}-preview")
+    card.get_by_role("button", name="复制链接").click()
+    assert app.page.evaluate("navigator.clipboard.readText()") == mock_server.OSS_ARTIFACT
 
 
 def markdown_text(app, tag):
@@ -1711,6 +1734,8 @@ SCENARIOS = {
     "reload_pending_form": (reload_pending_form, {}),
     "reload_replayed_form": (reload_replayed_form, {}),
     "hostile_text": (hostile_text, {}),
+    "oss_desktop": (oss_artifact, {}),
+    "oss_mobile": (oss_artifact, {"viewport": MOBILE}),
     "markdown_text": (markdown_text, {}),
     "switch_experts": (switch_experts, {}),
     "send_options": (send_options, {}),

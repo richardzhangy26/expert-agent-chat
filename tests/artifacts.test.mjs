@@ -4,6 +4,7 @@ import { findArtifacts } from '../assets/js/artifacts.js';
 import { wordFile } from '../assets/js/docx-preview.js';
 
 const URL_A = 'https://apps.polymas.com/site/s/Ab12Cd/index.html';
+const OSS = 'https://prod-polymas-oss.polymas.com/polymas-basic-resource/202612/Ab12Cd34Ef/index.html';
 const urls = (text) => findArtifacts(text).map((a) => a.url);
 
 test('识别裸链接、Markdown 链接与紧贴中文标点的链接，并去重', () => {
@@ -12,8 +13,22 @@ test('识别裸链接、Markdown 链接与紧贴中文标点的链接，并去�
   assert.equal(findArtifacts(URL_A)[0].title, '互动网页 Ab12Cd');
 });
 
+test('识别 OSS 成品和单文件网页，同一地址只显示一次', () => {
+  const file = OSS.replace('Ab12Cd34Ef/index.html', 'plan_1-a.html');
+  assert.deepEqual(urls(`[index.html](${OSS})，备用：${OSS}。${file} ${URL_A}`), [OSS, file, URL_A]);
+});
+
 test('只接受 https、主机名与路径完全匹配的链接', () => {
   for (const bad of [
+    OSS.replace('https:', 'http:'),
+    OSS.replace('.com/', '.com.evil.com/'),
+    OSS.replace('.com/', '.com:444/'),
+    OSS.replace('prod-', 'user@prod-'),
+    OSS.replace('.html', '.pdf'),
+    OSS.replace('.html', '.htm'),
+    OSS + '.js',
+    OSS + '/download',
+    OSS + 'x',
     'http://apps.polymas.com/site/s/a/index.html',
     'https://apps.polymas.com.evil.com/site/s/a/index.html',
     'https://evil-apps.polymas.com/site/s/a/index.html',
