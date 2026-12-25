@@ -18,6 +18,33 @@ export function expertStatus({ experts, disabledNids }, nid) {
 export function createSetup(enter, back) {
   const el = id => document.getElementById(id);
   const tutorial = createTutorial();
+  const dialog = el('caseDialog');
+  const video = dialog.querySelector('video');
+  const download = dialog.querySelector('a');
+  const showCase = el('showCase');
+  const showSetup = el('showSetup');
+
+  function showGuide(configure) {
+    showCase.setAttribute('aria-pressed', String(!configure));
+    showSetup.setAttribute('aria-pressed', String(configure));
+    el('casePanel').hidden = configure;
+    el('configPanel').hidden = !configure;
+    if (configure) tutorial.start();
+    else tutorial.stop();
+  }
+
+  showCase.onclick = () => showGuide(false);
+  showSetup.onclick = () => showGuide(true);
+  document.querySelectorAll('[data-open-case]').forEach(button => {
+    button.onclick = () => {
+      dialog.showModal();
+      if (!video.src) video.src = download.href;
+      video.play().catch(() => { /* 浏览器限制自动播放时，可手动开始 */ });
+    };
+  });
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.onclose = () => video.pause();
+  video.onerror = () => { dialog.querySelector('[role=alert]').hidden = false; };
   const input = el('inputAssistantNid');
   const remember = el('rememberAssistant');
   const submit = el('connectAssistant');
@@ -93,7 +120,10 @@ export function createSetup(enter, back) {
     close();
     enter(checked.config.assistant.nid, checked.userNid, remember.checked);
   };
-  el('locateNid').onclick = tutorial.showNid;
+  el('locateNid').onclick = () => {
+    showGuide(true);
+    tutorial.showNid();
+  };
   input.oninput = () => display(null);
   retry.onclick = check;
   cancel.onclick = cancelSetup;
@@ -105,7 +135,7 @@ export function createSetup(enter, back) {
       remember.checked = !current || (userNid && recallAssistant(userNid) === current);
       cancel.hidden = !canReturn;
       display(null);
-      tutorial.start();
+      showGuide(false);
     },
     escape() { if (!tutorial.shrink()) cancelSetup(); },
   };

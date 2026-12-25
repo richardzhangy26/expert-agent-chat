@@ -18,6 +18,7 @@ def capture(folder, port):
         page.clock.pause_at(now + datetime.timedelta(seconds=10))
         page.goto(f'http://127.0.0.1:{port}/index.html?apiBase=/api')
         page.wait_for_selector('#viewSetup')
+        page.evaluate("document.querySelector('#showSetup').click()")
         page.add_style_tag(content="""
           .setup-grid {display:block;width:900px}
           .tutorial {border:0;border-radius:0}

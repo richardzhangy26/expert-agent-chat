@@ -315,6 +315,8 @@ function renderActiveTargetChrome() {
 
   renderAvatarInto(els.topbarAvatarBox, target.avatar, target.name);
   els.topbarTargetName.textContent = target.name;
+  document.getElementById('chatCase').classList.toggle('is-hidden',
+    !state.library || state.selectedExpertNid !== state.library.expertNid);
   els.topbarModePill.textContent = target.isAutoRouter ? '主助教自动路由' : '定向专家';
   if (target.version) {
     els.topbarVersionTag.textContent = `v${target.version}`;
@@ -1642,7 +1644,7 @@ function bindEvents() {
   els.btnStop.addEventListener('click', () => attachments.busy ? attachments.cancel() : stopConversation(activeConversation()));
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !document.getElementById('caseDialog').open) {
       if (!els.viewSetup.classList.contains('is-hidden')) setup.escape();
       setSidebarOpen(false);
     }
