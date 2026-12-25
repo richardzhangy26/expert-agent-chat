@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseAssistantInput, resolveConfigFromLocation } from '../assets/js/config.js';
 import { rememberAssistant, recallAssistant } from '../assets/js/session.js';
-import { expertStatus } from '../assets/js/setup.js';
+import { expertStatus } from '../assets/js/guide-experts.js';
 
 test('无参数时不默认连接任何助教，显式链接仍可使用', () => {
   assert.equal(resolveConfigFromLocation('').assistantNid, '');

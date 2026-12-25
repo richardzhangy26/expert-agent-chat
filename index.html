@@ -12,11 +12,12 @@
     <main id="viewSetup" class="setup is-hidden">
       <header class="setup-head">
         <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#1659d5"/><path d="m7 13 9-5 9 5-9 5zM7 18l9 5 9-5" stroke="white" fill="none" stroke-linejoin="round" stroke-width="2.2"/></svg>专家智能体工作台</strong>
-        <a href="https://pds.polymas.com/agent" target="_blank" rel="noopener noreferrer">前往 PDS 配置 ↗</a>
+        <nav><a id="backConsole" href="https://apps.polymas.com/html/s/course-config/index.html" title="课程配置台">← 回到控制台</a>
+        <a href="https://pds.polymas.com/agent" target="_blank" rel="noopener noreferrer">前往 PDS 配置 ↗</a></nav>
       </header>
       <div class="setup-inner">
         <h1>连接你的 V5 助教或小管家</h1>
-        <p class="setup-lead">首次使用，先在 PDS 添加三位专家。已配置好？直接填写主智能体 NID。</p>
+        <p class="setup-lead">首次使用，填写主智能体 NID，检查后可以一键导入三位专家。</p>
         <div class="setup-grid">
           <div class="guide-pane">
             <div class="guide-switch" role="group" aria-label="选择教程">
@@ -81,6 +82,7 @@
             <div class="check-title"><strong id="checkTitle">需要添加的专家</strong><button type="button" id="checkAgain" hidden>重新检查</button></div>
             <ul id="expertChecks"></ul>
             <p id="checkInfo" role="status"></p>
+            <a id="importExperts" hidden></a>
             <button id="connectAssistant" type="submit">检查专家配置</button>
             <button id="cancelSetup" type="button" hidden>返回当前对话</button>
           </form>

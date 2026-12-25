@@ -24,13 +24,16 @@ export const RESUME_POLICY = Object.freeze({
 // 这么久没有实质内容时提示“仍在处理”，只提示，不判定失败。
 export const LONG_WAIT_HINT_MS = 30000;
 
+// 主助教的两种类别：V5 小管家、课程 AI 助教。
+export const ASSISTANT_TYPES = ['AI_TEACHING_ASSISTANT', 'AI_COURSE_REPRESENTATIVE'];
+
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{4,64}$/;
 
 export function isValidId(value) {
   return typeof value === 'string' && SAFE_ID_RE.test(value.trim());
 }
 
-function sanitizeApiBase(rawBase) {
+export function sanitizeApiBase(rawBase) {
   const val = typeof rawBase === 'string' ? rawBase.trim() : '';
   if (!val) return DEFAULT_API_BASE;
   const isLocalHost =
@@ -106,10 +109,9 @@ export function parseAssistantInput(input) {
   if (isValidId(raw)) return raw;
   let url;
   try { url = new URL(raw.startsWith('pds.polymas.com/') ? 'https://' + raw : raw); } catch { return ''; }
-  const types = ['AI_COURSE_REPRESENTATIVE', 'AI_TEACHING_ASSISTANT'];
   const params = url.searchParams;
   if (url.origin !== 'https://pds.polymas.com' || !/^\/agent\/detail\/?$/.test(url.pathname) ||
-      params.getAll('nid').length !== 1 || params.getAll('type').some(type => !types.includes(type))) return '';
+      params.getAll('nid').length !== 1 || params.getAll('type').some(type => !ASSISTANT_TYPES.includes(type))) return '';
   const nid = params.get('nid').trim();
   return isValidId(nid) ? nid : '';
 }

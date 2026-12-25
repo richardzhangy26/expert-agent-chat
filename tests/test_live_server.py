@@ -115,7 +115,8 @@ class LiveServerTest(unittest.TestCase):
 
     def test_serves_only_published_files_with_local_api(self):
         self.assertIn(b"DEFAULT_API_BASE = '/api'", self.call("GET", "/assets/js/config.js").read())
-        self.assertEqual(self.call("GET", "/").status, 200)
+        for path in ("/", "/materials.html", "/import.html"):
+            self.assertEqual(self.call("GET", path).status, 200)
         for path in ("/.git/config", "/assets/../.git/config", "/assets/%2e%2e/README.md", "/tests/live_server.py"):
             with self.subTest(path):
                 self.assertEqual(self.call("GET", path).status, 404)

@@ -22,6 +22,7 @@ import mock_server  # noqa: E402
 
 SHOTS = Path("/tmp/workbench-next-shots")
 DESKTOP = {"width": 1320, "height": 900}
+WIDE = {"width": 1440, "height": 900}
 MOBILE = {"width": 390, "height": 844}
 PREVIEW_HTML = """<!doctype html><meta charset="utf-8"><body><h2>模拟成品网页</h2><p id="p"></p><script>
 try { parent.document.title; p.textContent = 'LEAK'; } catch (e) { p.textContent = '沙箱隔离'; }
@@ -1397,10 +1398,285 @@ def material_navigation(app, tag):
     assert calls('agentFullConfig')[-1]['query']['agentNid'] == ['NewHost01']
 
 
+GUIDE = {"LrHWFazpXv": "HTML教学创意专家", "TejRMCbYQw": "训练专家--轻量版", "CH0Mnvas2S": "训练专家--完整版"}
+REMEMBERED = "() => JSON.parse(localStorage.getItem('ewb.assistant.userMock01'))"
+
+
+def set_host(*experts, nid=mock_server.HOST_NID):
+    """设定助教里已有的推荐专家；传 NID 或完整记录。"""
+    mock_server.STATE["flags"].setdefault("hosts", {})[nid] = [
+        x if isinstance(x, dict) else {"agentNid": x, "enabled": True, "permission": "TEACHER"} for x in experts]
+
+
+def open_import(app, nid=mock_server.HOST_NID):
+    app.page.goto(f"{app.base}/import.html?apiBase=/api" + (f"&assistantNid={nid}" if nid else ""))
+    return app.page
+
+
+def confirm_import(page):
+    page.click("#import")
+    page.locator("#confirm").get_by_role("button", name="确认导入").click()
+
+
+def writes():
+    """逐条核对写入请求，返回每次要添加的专家。"""
+    result = []
+    for call in calls("ability/change"):
+        body = call["body"]
+        nids = [item["resourceNid"] for item in body["addItems"]]
+        assert body == {"agentNid": body["agentNid"], "abilityType": "EXPERT", "removeNids": [], "addItems": [
+            {"resourceNid": nid, "bindingSource": "BUILTIN", "permission": "TEACHER"} for nid in nids]}, body
+        result.append(nids)
+    return result
+
+
+def import_shot(app, name):
+    assert app.page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{name} 出现横向溢出"
+    app.shot(name)
+
+
+def import_all(app, tag):
+    page = open_import(app)
+    expect(page.locator("#assistant")).to_have_text("演示助教（demoHost01）")
+    expect(page.locator("#account")).to_have_text("测试教师 · 模拟学校")
+    expect(page.locator("#expertChecks small")).to_have_text(["未检测到"] * 3)
+    expect(page.locator("#guard")).to_be_hidden()
+    expect(page.locator("#enter")).to_be_hidden()
+    expect(page.locator("#import")).to_have_text("一键导入 3 位专家")
+    import_shot(app, f"{tag}-1-checked")
+
+    dialog = page.locator("#confirm")
+    page.click("#import")
+    expect(page.locator("#confirmAssistant")).to_have_text("演示助教（demoHost01）")
+    expect(page.locator("#confirmExperts")).to_have_text("\n".join(GUIDE.values()))
+    expect(dialog).to_contain_text("教师")
+    import_shot(app, f"{tag}-2-confirm")
+    dialog.get_by_role("button", name="取消").click()
+    page.click("#import")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(page.locator("#import")).to_be_enabled()
+    assert not writes(), "取消后不应写入"
+
+    page.click("#import")
+    dialog.get_by_role("button", name="确认导入").evaluate("b => { b.click(); b.click(); }")
+    expect(page.locator("#import")).to_be_disabled()
+    page.evaluate("document.getElementById('import').click()")
+    expect(page.locator("#status")).to_have_text("导入完成，三位专家都已启用。")
+    expect(page.locator("#expertChecks small")).to_have_text(["已启用"] * 3)
+    expect(page.locator("#import")).to_be_hidden()
+    assert writes() == [list(GUIDE)], writes()
+    assert page.evaluate(REMEMBERED) == mock_server.HOST_NID
+    import_shot(app, f"{tag}-3-done")
+    page.click("#enter")
+    expect(page.locator("#viewWorkbench")).to_be_visible()
+    assert f"assistantNid={mock_server.HOST_NID}" in page.url
+    page.goto(app.base + "/index.html?apiBase=/api")
+    expect(page.locator("#sidebarAssistantNid")).to_have_text(mock_server.HOST_NID)
+
+
+def import_from_home(app, tag):
+    """首页检查 → 一键导入 → 回到工作台；三位齐全或只是停用时，首页不出现导入入口。"""
+    page = app.page
+    set_host("TejRMCbYQw")
+    page.goto(app.base + "/index.html?apiBase=/api")
+    expect(page.locator("#backConsole")).to_have_attribute("href", "https://apps.polymas.com/html/s/course-config/index.html")
+    link = page.locator("#importExperts")
+    expect(link).to_be_hidden()
+    assert no_overflow(app)
+    page.fill("#inputAssistantNid", mock_server.HOST_NID)
+    page.click("#connectAssistant")
+    expect(link).to_have_text("一键导入 2 位专家 →")
+    expect(page.locator("#connectAssistant")).to_have_text("继续进入")
+    assert no_overflow(app)
+    app.shot(tag + "-1-home")
+    page.fill("#inputAssistantNid", "OtherHost")
+    expect(link).to_be_hidden()
+    page.fill("#inputAssistantNid", mock_server.HOST_NID)
+    page.click("#connectAssistant")
+    assert not calls("ability/change")
+    link.click()
+    expect(page.locator("#host")).to_have_value(mock_server.HOST_NID)
+    confirm_import(page)
+    expect(page.locator("#status")).to_contain_text("导入完成")
+    assert [x["resourceNid"] for x in calls("ability/change")[0]["body"]["addItems"]] == ["LrHWFazpXv", "CH0Mnvas2S"]
+    page.click("#enter")
+    expect(page.locator("#sidebarAssistantNid")).to_have_text(mock_server.HOST_NID)
+    if page.locator("#btnOpenSidebar").is_visible():
+        page.click("#btnOpenSidebar")
+    page.click("#btnOpenSwitchAssistant")
+    page.click("#connectAssistant")
+    expect(page.locator("#connectAssistant")).to_have_text("进入工作台")
+    expect(link).to_be_hidden()
+    set_host(*list(GUIDE)[:2], {"agentNid": "CH0Mnvas2S", "enabled": False, "permission": "TEACHER"})
+    page.click("#checkAgain")
+    expect(page.locator("#expertChecks .missing")).to_have_count(1)
+    expect(link).to_be_hidden()
+
+
+def import_partial(app, tag):
+    """缺两位、只写成一位：以回读为准，重试只发送仍缺的一位。"""
+    set_host("LrHWFazpXv")
+    mock_server.STATE["flags"]["change_skipped"] = ["CH0Mnvas2S"]
+    page = open_import(app, None)
+    page.fill("#host", "https://pds.polymas.com/agent/detail?type=AI_TEACHING_ASSISTANT&nid=demoHost01")
+    page.click("#check")
+    expect(page.locator("#import")).to_have_text("一键导入 2 位专家")
+    confirm_import(page)
+    status = page.locator("#status")
+    expect(status).to_contain_text("训练专家--轻量版：已导入")
+    expect(status).to_contain_text("训练专家--完整版：没有导入成功")
+    expect(status).to_have_class("error")
+    expect(page.locator("#enter")).to_be_hidden()
+    import_shot(app, f"{tag}-failed")
+    mock_server.STATE["flags"]["change_error"] = {"code": 500, "msg": "系统繁忙"}
+    confirm_import(page)
+    expect(status).to_contain_text("原因：系统繁忙")
+    mock_server.STATE["flags"].update(change_error=None, change_skipped=[])
+    expect(page.locator("#import")).to_have_text("一键导入 1 位专家")
+    confirm_import(page)
+    expect(status).to_have_text("导入完成，三位专家都已启用。")
+    assert writes() == [["TejRMCbYQw", "CH0Mnvas2S"], ["CH0Mnvas2S"], ["CH0Mnvas2S"]], writes()
+
+
+def import_complete(app, tag):
+    set_host(*GUIDE)
+    page = open_import(app)
+    expect(page.locator("#status")).to_have_text("三位专家都已启用，不需要导入。")
+    expect(page.locator("#import")).to_be_hidden()
+    page.click("#enter")
+    expect(page.locator("#viewWorkbench")).to_be_visible()
+    assert page.evaluate(REMEMBERED) == mock_server.HOST_NID
+    page.goto(app.base + "/import.html?apiBase=/api")
+    expect(page.locator("#host")).to_have_value(mock_server.HOST_NID)  # 预填已记住的助教
+    page.fill("#host", "https://example.com/agent/detail?nid=demoHost01")
+    page.click("#check")
+    expect(page.locator("#status")).to_contain_text("请输入助教 NID")
+    assert not writes()
+
+
+def import_not_owned(app, tag):
+    set_host("LrHWFazpXv", "TejRMCbYQw", nid="Partner01")
+    page = open_import(app, "Partner01")
+    guard = page.locator("#guard")
+    expect(guard).to_contain_text("不在当前账号（测试教师）名下，请先登录顾问自己的 V5 小管家所在的账号，再回来绑定专家")
+    expect(guard.get_by_role("link")).to_have_attribute("href", "https://pds.polymas.com")
+    expect(page.locator("#import")).to_be_disabled()
+    import_shot(app, f"{tag}-blocked")
+    page.check("#override")
+    expect(page.locator("#import")).to_be_enabled()
+    page.click("#recheck")
+    expect(page.locator("#override")).not_to_be_checked()
+    expect(page.locator("#import")).to_be_disabled()
+    page.check("#override")
+
+    # 平台返回无权限时，显示同一条换账号提示
+    mock_server.STATE["flags"]["change_error"] = {"code": 403, "msg": "无权限"}
+    confirm_import(page)
+    expect(page.locator("#status")).to_contain_text("训练专家--完整版：没有导入成功")
+    expect(guard).to_contain_text("请先登录顾问自己的 V5 小管家所在的账号")
+    expect(page.locator("#import")).to_be_disabled()
+    mock_server.STATE["flags"]["change_error"] = None
+    page.evaluate("localStorage.setItem('ewb.assistant.userMock01', '\"demoHost01\"')")
+    page.check("#override")
+    confirm_import(page)
+    expect(page.locator("#status")).to_have_text("导入完成，三位专家都已启用。")
+    expect(guard).to_be_hidden()
+    assert writes() == [["CH0Mnvas2S"]] * 2, writes()
+    assert page.evaluate(REMEMBERED) == "demoHost01", "代人配置不应覆盖自己已记住的助教"
+
+
+def import_owner_unknown(app, tag):
+    mock_server.STATE["flags"]["own_list_failed"] = True
+    page = open_import(app)
+    expect(page.locator("#guard")).to_contain_text("没能确认这个助教是否在当前账号（测试教师）名下")
+    expect(page.locator("#import")).to_be_disabled()
+    import_shot(app, tag)
+    page.check("#override")
+    expect(page.locator("#import")).to_be_enabled()
+    mock_server.STATE["flags"]["own_list_failed"] = False
+    page.click("#recheck")
+    expect(page.locator("#guard")).to_be_hidden()
+    expect(page.locator("#import")).to_be_enabled()
+    assert not writes()
+
+
+def import_changed(app, tag):
+    """确认前账号或专家有变化：停止，不写入。"""
+    page = open_import(app)
+    page.click("#import")
+    mock_server.STATE["flags"]["user"] = {"userNid": "userMock02", "realName": "另一位教师"}
+    page.locator("#confirm").get_by_role("button", name="确认导入").click()
+    expect(page.locator("#status")).to_contain_text("登录账号已变化，没有导入任何专家")
+    expect(page.locator("#identity")).to_have_text("另一位教师")
+    expect(page.locator("#import")).to_be_hidden()
+    import_shot(app, f"{tag}-account")
+    page.click("#check")
+    expect(page.locator("#status")).to_have_text("还缺少 3 位专家。")
+    set_host("LrHWFazpXv")
+    confirm_import(page)
+    expect(page.locator("#status")).to_contain_text("助教信息刚有变化，没有导入任何专家")
+    expect(page.locator("#import")).to_have_text("一键导入 2 位专家")
+    mock_server.STATE["flags"]["own_list_failed"] = True
+    confirm_import(page)
+    expect(page.locator("#guard")).to_contain_text("没能确认")
+    expect(page.locator("#import")).to_be_disabled()
+    assert not writes()
+
+
+def import_disabled_expert(app, tag):
+    set_host({"agentNid": "LrHWFazpXv", "enabled": False, "permission": "TEACHER"},
+             {"agentNid": "TejRMCbYQw", "enabled": True, "permission": "STUDENT"})
+    page = open_import(app)
+    expect(page.locator("#expertChecks small")).to_have_text(["未启用", "请核对教师权限", "未检测到"])
+    expect(page.locator("#adjust")).to_contain_text("「HTML教学创意专家」「训练专家--轻量版」已添加")
+    import_shot(app, tag)
+    confirm_import(page)
+    expect(page.locator("#status")).to_have_text("训练专家--完整版：已导入")
+    expect(page.locator("#import")).to_be_hidden()
+    expect(page.locator("#enter")).to_be_hidden()
+    expect(page.locator("#adjust")).to_be_visible()
+    assert writes() == [["CH0Mnvas2S"]], writes()
+    assert page.evaluate(REMEMBERED) is None
+
+
+def import_logged_out(app, tag):
+    mock_server.STATE["flags"]["logged_out"] = True
+    page = open_import(app, None)
+    expect(page.locator("#guard")).to_contain_text("请先登录")
+    expect(page.locator("#overrideLine")).to_be_hidden()
+    open_import(app)
+    expect(page.locator("#guard")).to_contain_text("请先登录")
+    expect(page.locator("#result")).to_be_hidden()
+    import_shot(app, tag)
+    mock_server.STATE["flags"]["logged_out"] = False
+    page.click("#recheck")
+    expect(page.locator("#import")).to_have_text("一键导入 3 位专家")
+    page.click("#import")
+    mock_server.STATE["flags"]["logged_out"] = True
+    page.locator("#confirm").get_by_role("button", name="确认导入").click()
+    expect(page.locator("#guard")).to_contain_text("请先登录")
+    assert not writes()
+
+
 SCENARIOS = {
     'setup_desktop': (onboarding, {}),
     'setup_mobile': (onboarding, {'viewport': MOBILE}),
     'material_navigation': (material_navigation, {}),
+    'import_home': (import_from_home, {}),
+    'import_home_mobile': (import_from_home, {'viewport': MOBILE}),
+    'import_home_narrow': (import_from_home, {'viewport': {'width': 320, 'height': 720}}),
+    'import_desktop': (import_all, {'viewport': WIDE}),
+    'import_mobile': (import_all, {'viewport': MOBILE}),
+    'import_partial': (import_partial, {'viewport': WIDE}),
+    'import_partial_mobile': (import_partial, {'viewport': MOBILE}),
+    'import_complete': (import_complete, {}),
+    'import_not_owned': (import_not_owned, {'viewport': WIDE}),
+    'import_not_owned_mobile': (import_not_owned, {'viewport': MOBILE}),
+    'import_owner_unknown': (import_owner_unknown, {'viewport': MOBILE}),
+    'import_changed': (import_changed, {}),
+    'import_disabled_expert': (import_disabled_expert, {'viewport': MOBILE}),
+    'import_logged_out': (import_logged_out, {'viewport': MOBILE}),
     'files_desktop': (attachment_flow, {}),
     'files_mobile': (attachment_flow, {'viewport': MOBILE}),
     'files_isolation': (attachment_isolation, {}),
