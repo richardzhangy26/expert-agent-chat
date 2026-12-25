@@ -184,6 +184,7 @@ class Handler(SimpleHTTPRequestHandler):
                     *[{"agentNid": nid, "name": name, "enabled": True, "permission": "TEACHER,STUDENT",
                        "description": f"{name}的能力说明", "version": "1.0.0"} for nid, name in EXPERTS.items()],
                     {"agentNid": FIXED_NID, "name": "课程素材检索专家", "enabled": True, "permission": "TEACHER"},
+                    *STATE["flags"].get("hosts", {}).get(query["agentNid"][0], []),
                 ],
                 "generalSetting": {"chatModelSwitch": not STATE["flags"].get("switches_off"),
                                    "modeConfigSwitch": not STATE["flags"].get("switches_off")},
@@ -230,12 +231,29 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True
 
     def handle_post(self, path, body):
+        flags = STATE["flags"]
         if path == "/console/v1/get-current-user-detail":
+            if flags.get("logged_out"):
+                return self.reply({"code": 401, "msg": "未登录"})
             return self.ok({"userNid": "userMock01", "roleList": ["school_teacher"],
-                            "realName": "测试教师", "schoolName": "模拟学校"})
+                            "realName": "测试教师", "schoolName": "模拟学校", **flags.get("user", {})})
         if path == "/polymasApp/user/relation/new/agent/list":
-            return self.ok([{"friendNid": "courseBot01", "appCategory": "AI_COURSE_REPRESENTATIVE",
-                             "isV5": True, "friendshipStatusDesc": "正常", "isPublish": 1}])
+            if flags.get("own_list_failed"):
+                return self.reply({"code": 500, "msg": "mock: 清单读取失败"})
+            return self.ok([{"friendNid": nid, "appCategory": category,
+                             "isV5": True, "friendshipStatusDesc": "正常", "isPublish": 1}
+                            for nid, category in (("courseBot01", "AI_COURSE_REPRESENTATIVE"),
+                                                  (HOST_NID, "AI_TEACHING_ASSISTANT"), ("plainAgent1", None))])
+        if path == "/llmOps/agent/v1/config/ability/change":
+            time.sleep(0.3)  # 留出时间验证重复点击
+            if flags.get("change_error"):
+                return self.reply(flags["change_error"])
+            experts = flags.setdefault("hosts", {}).setdefault(body["agentNid"], [])
+            for item in body["addItems"]:  # change_skipped 里的专家返回成功但不写入，页面须以回读为准
+                if item["resourceNid"] not in flags.get("change_skipped", []):
+                    experts.append({"agentNid": item["resourceNid"], "enabled": True, "permission": item["permission"]})
+            return self.ok({"addResults": [{**item, "isEnable": True} for item in body["addItems"]],
+                            "removedNids": body["removeNids"]})
         if path == "/llmOps/agent/knowledge/bind/list":
             return self.ok([{"knowledgeType": "course", "knowledgeBaseNid": "kbMock0001", "resourceCount": 3}])
         if path == "/knowledgeBase/polymas/knowledge/item/queryKnowledgeChunkDetail":

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>导入三位专家 · 专家工作台</title>
+<link rel="stylesheet" href="./assets/css/styles.css">
+<link rel="stylesheet" href="./assets/css/setup.css">
+<link rel="stylesheet" href="./assets/css/materials.css">
+<link rel="stylesheet" href="./assets/css/import.css">
+</head><body>
+<main class="materials import">
+<nav><a id="home" href="./index.html">← 专家工作台</a><span id="identity"></span></nav>
+<header><div class="kicker">首次配置</div>
+<h1>一键导入三位专家</h1>
+<p>把三位专家添加到你的助教。只添加缺少的，助教里已有的专家、技能和其他配置不变。</p></header>
+<section>
+<form id="checkForm"><label for="host">助教 NID 或 PDS 详情链接</label>
+<div class="lookup"><input id="host" placeholder="粘贴 NID 或 PDS 详情页链接" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn btn-secondary" id="check">检查</button></div></form>
+<div id="result" hidden>
+<dl><dt>目标助教</dt><dd id="assistant"></dd><dt>当前账号</dt><dd id="account"></dd></dl>
+<ul id="expertChecks"></ul>
+<p id="adjust" hidden></p></div>
+<div id="guard" role="alert" hidden><p id="guardText"></p>
+<div class="links"><a class="btn btn-secondary" href="https://pds.polymas.com" target="_blank" rel="noopener noreferrer">前往 PDS 登录 ↗</a><button type="button" class="btn btn-secondary" id="recheck">重新检查</button></div>
+<label id="overrideLine"><input type="checkbox" id="override">我确认有权管理这个助教，仍要导入</label></div>
+<p id="status" aria-live="polite"></p>
+<button type="button" class="btn btn-primary" id="import" hidden></button>
+<a class="btn btn-primary" id="enter" hidden>进入工作台 →</a>
+</section>
+<dialog id="confirm" aria-labelledby="confirmTitle"><form method="dialog">
+<h2 id="confirmTitle">确认导入</h2>
+<dl><dt>目标助教</dt><dd id="confirmAssistant"></dd><dt>添加专家</dt><dd id="confirmExperts"></dd><dt>使用权限</dt><dd>教师</dd></dl>
+<p>只添加上面的专家，不移除、不修改助教里已有的内容。</p>
+<div class="links"><button class="btn btn-secondary">取消</button><button class="btn btn-primary" value="ok">确认导入</button></div>
+</form></dialog>
+</main><script type="module" src="./assets/js/import.js"></script></body></html>

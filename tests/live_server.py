@@ -1,7 +1,7 @@
 """用本地文件联调真实平台，不需要发布。
 
 页面读本地文件，刷新即生效；/api 转发到 cloudapi.polymas.com，登录态取自本机 Chrome。
-对话、上传都是真实操作，会记在登录账号下。
+对话、上传和导入专家都是真实操作，会记在登录账号下。
 
 用法：python3 tests/live_server.py [--profile Default] [--port 8766]
 依赖：pip install browser_cookie3（首次运行 macOS 可能询问钥匙串权限）
@@ -45,7 +45,7 @@ def auth_headers(cookie):
 
 
 def local_config():
-    """config.js 的接口地址改成本机转发，两个页面都生效；源文件不动。"""
+    """config.js 的接口地址改成本机转发，各页面都生效；源文件不动。"""
     text = (ROOT / "assets/js/config.js").read_text(encoding="utf-8")
     if f"'{UPSTREAM}'" not in text:
         raise SystemExit("config.js 里找不到平台接口地址，请同步修改 live_server.py 的 UPSTREAM")
@@ -70,7 +70,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.forward()
         elif path == "/assets/js/config.js":
             self.reply(200, local_config(), "text/javascript; charset=utf-8")
-        elif path in ("/", "/index.html", "/materials.html") or path.startswith("/assets/"):
+        elif path in ("/", "/index.html", "/materials.html", "/import.html") or path.startswith("/assets/"):
             super().do_GET()
         else:
             self.send_error(404)
@@ -179,7 +179,7 @@ def main():
     server = LiveServer(args.port, lambda: chrome_login(args.profile))
     print(f"打开 http://127.0.0.1:{server.server_port}/index.html\n"
           f"登录态：Chrome {args.profile}，{'已读取' if server.login else '未登录 Polymas，请先在该 Chrome 登录'}\n"
-          "对话和上传会真实发到平台。按 Ctrl+C 结束。", flush=True)
+          "对话、上传和导入专家会真实发到平台。按 Ctrl+C 结束。", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

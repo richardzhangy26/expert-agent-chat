@@ -1,0 +1,19 @@
+.import [hidden] {display:none!important}
+.import dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:22px 0 14px;font-size:14px}
+.import dt {color:var(--ink-muted)}
+.import dd {margin:0;font-weight:600;white-space:pre-line}
+.import p {margin:0}
+.import header p {margin-top:8px}
+.import #adjust,.import #guard {margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--bg-warn-soft)}
+.import #guard {border:1px solid var(--warn)}
+.import #guardText {color:var(--ink-primary);font-size:15px;font-weight:600}
+.import .links {display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.import #overrideLine {display:flex;align-items:center;gap:8px;min-height:44px;margin:8px 0 -8px;font-size:14px;font-weight:400}
+.import #override {width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.import #status {margin:18px 0;white-space:pre-line}
+.import a.btn-primary {color:var(--ink-on-accent)}
+.import a.btn-secondary {color:var(--ink-primary)}
+#confirm {width:min(440px,calc(100vw - 32px));padding:24px;border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}
+#confirm::backdrop {background:rgba(16,24,40,.45)}
+#confirm h2 {margin:0;font-size:20px}
+#confirm .links {justify-content:flex-end;margin-top:20px}

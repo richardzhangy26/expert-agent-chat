@@ -184,6 +184,30 @@ export async function fetchAssistantConfig(apiBase, assistantNid) {
   return { assistant, experts, disabledNids };
 }
 
+/** 当前账号名下的智能体，friendNid 是智能体编号。 */
+export async function fetchOwnAgents(apiBase, userNid) {
+  const data = await requestJson(apiBase, '/polymasApp/user/relation/new/agent/list', {
+    method: 'POST',
+    body: { userNid, terminalType: 'PC', roleTypeForPC: 'PC_TEACHER' },
+  });
+  if (!Array.isArray(data)) throw new ExpertApiError('未获取到名下的助教清单');
+  return data;
+}
+
+/** 只新增专家，不移除、不改动助教已有的配置。返回成功不代表已生效，须重新读取配置确认。 */
+export async function addExperts(apiBase, assistantNid, expertNids) {
+  await requestJson(apiBase, '/llmOps/agent/v1/config/ability/change', {
+    method: 'POST',
+    body: {
+      agentNid: assistantNid,
+      abilityType: 'EXPERT',
+      addItems: expertNids.map((resourceNid) => ({ resourceNid, bindingSource: 'BUILTIN', permission: 'TEACHER' })),
+      removeNids: [],
+    },
+    signal: AbortSignal.timeout(30000),
+  });
+}
+
 export async function fetchRecentHistory(
   apiBase,
   { fromUserNid, toUserNid, sessionId, pageSize = 20 }

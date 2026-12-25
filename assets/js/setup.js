@@ -1,19 +1,8 @@
-import { parseAssistantInput, LIGHT_TRAINING, FULL_TRAINING } from './config.js';
+import { pageUrl, parseAssistantInput } from './config.js';
 import { fetchAssistantConfig, fetchCurrentUser } from './expert-api.js';
+import { GUIDE_EXPERTS, expertStatus } from './guide-experts.js';
 import { recallAssistant } from './session.js';
 import { createTutorial } from './tutorial.js';
-
-const GUIDE_EXPERTS = [
-  ['LrHWFazpXv', 'HTML教学创意专家'],
-  [LIGHT_TRAINING, '训练专家--轻量版'],
-  [FULL_TRAINING, '训练专家--完整版'],
-];
-
-export function expertStatus({ experts, disabledNids }, nid) {
-  const expert = experts.find(item => item.agentNid === nid);
-  if (expert) return expert.teacherEnabled ? '已启用' : '请核对教师权限';
-  return disabledNids.includes(nid) ? '未启用' : '未检测到';
-}
 
 export function createSetup(enter, back) {
   const el = id => document.getElementById(id);
@@ -59,6 +48,7 @@ export function createSetup(enter, back) {
     const list = el('expertChecks');
     list.replaceChildren();
     let enabled = 0;
+    let missing = 0;
     for (const [nid, name] of GUIDE_EXPERTS) {
       const item = document.createElement('li');
       const label = document.createElement('span');
@@ -70,14 +60,22 @@ export function createSetup(enter, back) {
         item.className = 'enabled';
         enabled++;
       } else if (config) item.className = 'missing';
+      if (status === '未检测到') missing++;
       item.append(label, badge);
       list.append(item);
     }
     const complete = enabled === GUIDE_EXPERTS.length;
+    const importLink = el('importExperts');
+    importLink.hidden = !missing;
+    if (missing) {
+      importLink.href = pageUrl('import.html', config.assistant.nid);
+      importLink.textContent = `一键导入 ${missing} 位专家 →`;
+    }
     el('checkTitle').textContent = config ? config.assistant.name : '需要添加的专家';
     retry.hidden = !config;
     el('checkInfo').textContent = !config ? '只读取配置，不会修改你的主智能体。'
-      : complete ? '三位专家均已启用，可以进入工作台。' : '可先进入工作台，补充配置后再重新检查。';
+      : complete ? '三位专家均已启用，可以进入工作台。'
+        : missing ? '缺少的专家可以一键导入，也可以先进入工作台。' : '可先进入工作台，补充配置后再重新检查。';
     submit.textContent = !config ? '检查专家配置' : complete ? '进入工作台' : '继续进入';
     error.hidden = true;
   }
