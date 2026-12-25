@@ -21,6 +21,7 @@ EXPERTS = {"expertWeb01": "HTML网页生成专家", "expertCase1": "案例分析
 ARTIFACT = "https://apps.polymas.com/site/s/Ab12Cd/index.html"
 EVIL = "<img src=x onerror=window.__xss=1>"
 WORD_URL = "https://files.example.com/plan.docx?signature=a%2Bb&v=2"
+OSS_ARTIFACT = "https://prod-polymas-oss.polymas.com/polymas-basic-resource/202612/Ab12Cd34Ef/index.html"
 TRAINING_REPLY = f"""需求稿已整理好。请先看四关的过关证据，再确认评分安排。
 [预制菜包装设计·多角色需求访谈-能力训练需求文档.docx]({WORD_URL})
 **四关设计**
@@ -53,7 +54,7 @@ def beijing_now():
 
 
 def scenario_of(prompt):
-    for key in ("过程折叠", "四关设计", "确认失败", "提交后掉线", "中途断线", "续接用尽", "慢任务", "长任务", "停止失败",
+    for key in ("OSS 网页", "过程折叠", "四关设计", "确认失败", "提交后掉线", "中途断线", "续接用尽", "慢任务", "长任务", "停止失败",
                 "超时续接", "超时无续接", "超时晚续接", "重播保持", "暂停失败", "单题表单", "恶意内容", "只有心跳", "刷新待答", "刷新重播"):
         if key in prompt:
             return key
@@ -318,6 +319,10 @@ class Handler(SimpleHTTPRequestHandler):
         if scenario == "四关设计":
             split = TRAINING_REPLY.index("结构核对")
             self.answer(TRAINING_REPLY[:split], TRAINING_REPLY[split:], agent="训练专家")
+            return self.done()
+
+        if scenario == "OSS 网页":
+            self.answer("《批注转交测试》\n\n文件地址：", f"[index.html]({OSS_ARTIFACT})")
             return self.done()
 
         if scenario == "直接回答":
