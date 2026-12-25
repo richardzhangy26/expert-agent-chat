@@ -1480,7 +1480,7 @@ def import_from_home(app, tag):
     page = app.page
     set_host("TejRMCbYQw")
     page.goto(app.base + "/index.html?apiBase=/api")
-    expect(page.locator("#backConsole")).to_have_attribute("href", "https://apps.polymas.com/html/s/course-config/index.html")
+    expect(page.locator("#backConsole")).to_have_attribute("href", "https://apps.polymas.com/sl/sq5DdI4KtY")
     link = page.locator("#importExperts")
     expect(link).to_be_hidden()
     assert no_overflow(app)
