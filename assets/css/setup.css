@@ -121,6 +121,12 @@
   .tutorial.enlarged #camera { container-type: inline-size; }
 }
 
+.version-switch { display: flex; gap: 8px; padding: 14px 20px; }
+.setup .version-switch button { padding: 7px 16px; border: 1px solid var(--line); border-radius: 999px; color: #526782; }
+.setup .version-switch button[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: white; }
+#advisorGuide video { display: block; width: 100%; aspect-ratio: 16/9; background: #0f1f3d; }
+#advisorGuide ol { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.9; color: #3d5270; }
+
 /* 两种示范共用首页左栏，视频在首页和对话中使用同一个播放器。 */
 .guide-pane { min-width: 0; }
 .guide-switch { display: flex; gap: 24px; margin-bottom: 14px; border-bottom: 1px solid #cddbed; }

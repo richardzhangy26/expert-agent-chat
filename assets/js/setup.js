@@ -12,17 +12,47 @@ export function createSetup(enter, back) {
   const download = dialog.querySelector('a');
   const showCase = el('showCase');
   const showSetup = el('showSetup');
+  const advisor = el('advisorGuide').querySelector('video');
+  const NID_AT = 19.6; // 顾问版视频里「复制 ID」那一段（秒），重做视频后要跟着改
+  let engineer = false;
 
   function showGuide(configure) {
     showCase.setAttribute('aria-pressed', String(!configure));
     showSetup.setAttribute('aria-pressed', String(configure));
     el('casePanel').hidden = configure;
     el('configPanel').hidden = !configure;
-    if (configure) tutorial.start();
-    else tutorial.stop();
+    if (configure) showVersion(engineer);
+    else stopGuides();
+  }
+
+  function stopGuides() {
+    tutorial.stop();
+    advisor.pause();
+  }
+
+  function showVersion(next) {
+    engineer = next;
+    stopGuides();
+    el('showAdvisor').setAttribute('aria-pressed', String(!engineer));
+    el('showEngineer').setAttribute('aria-pressed', String(engineer));
+    el('advisorGuide').hidden = engineer;
+    el('engineerGuide').hidden = !engineer;
+    if (engineer) tutorial.start();
+  }
+
+  function seekToNid() {
+    if (advisor.readyState) advisor.currentTime = NID_AT;
+    else {
+      advisor.addEventListener('loadedmetadata', () => { advisor.currentTime = NID_AT; }, { once: true });
+      advisor.preload = 'auto';
+      advisor.load();
+    }
+    el('configPanel').scrollIntoView({ block: 'nearest' });
   }
 
   showCase.onclick = () => showGuide(false);
+  el('showAdvisor').onclick = () => showVersion(false);
+  el('showEngineer').onclick = () => showVersion(true);
   showSetup.onclick = () => showGuide(true);
   document.querySelectorAll('[data-open-case]').forEach(button => {
     button.onclick = () => {
@@ -96,7 +126,7 @@ export function createSetup(enter, back) {
     } catch (err) {
       if (attempt !== revision) return;
       error.hidden = false;
-      error.textContent = err.isAuthError ? '请先通过上方「前往 PDS 配置」登录，再回来检查。' : err.message;
+      error.textContent = err.isAuthError ? '请先在本浏览器登录 Polymas（顾问用省区账号），再回来检查。' : err.message;
       submit.textContent = '检查专家配置';
     } finally {
       if (attempt === revision) input.readOnly = submit.disabled = false;
@@ -105,7 +135,7 @@ export function createSetup(enter, back) {
 
   function close() {
     revision++;
-    tutorial.stop();
+    stopGuides();
   }
   function cancelSetup() {
     if (cancel.hidden) return;
@@ -120,7 +150,8 @@ export function createSetup(enter, back) {
   };
   el('locateNid').onclick = () => {
     showGuide(true);
-    tutorial.showNid();
+    if (engineer) tutorial.showNid();
+    else seekToNid();
   };
   input.oninput = () => display(null);
   retry.onclick = check;

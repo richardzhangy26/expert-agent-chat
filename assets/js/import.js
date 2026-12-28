@@ -25,7 +25,7 @@ function warn(text, canOverride = false) {
   el('overrideLine').hidden = !canOverride;
 }
 const switchAccount = ({ realName }) =>
-  `这个助教不在当前账号（${realName}）名下，请先登录顾问自己的 V5 小管家所在的账号，再回来绑定专家。`;
+  `这个助教不在当前账号（${realName}）名下，请先登录这个 V5 小管家所在的账号（顾问没有 V5 权限时用省区账号），再回来绑定专家。`;
 
 function render(result) {
   checked = result;
@@ -57,7 +57,7 @@ function render(result) {
   el('enter').href = pageUrl('index.html', assistant.nid);
   if (missing.length && !owned) {
     warn(owned === false ? switchAccount(user)
-      : `没能确认这个助教是否在当前账号（${user.realName}）名下。请重新检查；仍不行时，请先登录顾问自己的 V5 小管家所在的账号，再回来绑定专家。`, true);
+      : `没能确认这个助教是否在当前账号（${user.realName}）名下。请重新检查；仍不行时，请先登录这个 V5 小管家所在的账号，再回来绑定专家。`, true);
   }
 }
 
@@ -88,7 +88,7 @@ async function run(action) {
     notice(err.isAuthError ? '' : err.message, true);
     if (err.isAuthError) {
       el('identity').textContent = '未登录';
-      warn('尚未登录 Polymas，或登录已过期。请先登录顾问自己的账号，再回来重新检查。');
+      warn('尚未登录 Polymas，或登录已过期。请先登录 V5 小管家所在的账号，再回来重新检查。');
     }
   } finally {
     busy = false;
