@@ -13,11 +13,11 @@
       <header class="setup-head">
         <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#1659d5"/><path d="m7 13 9-5 9 5-9 5zM7 18l9 5 9-5" stroke="white" fill="none" stroke-linejoin="round" stroke-width="2.2"/></svg>专家智能体工作台</strong>
         <nav><a id="backConsole" href="https://apps.polymas.com/sl/sq5DdI4KtY" rel="noreferrer" title="课程配置台">← 回到控制台</a>
-        <a href="https://pds.polymas.com/agent" target="_blank" rel="noopener noreferrer">前往 PDS 配置 ↗</a></nav>
+        <a href="https://pds.polymas.com/agent" target="_blank" rel="noopener noreferrer">工程师：PDS 配置 ↗</a></nav>
       </header>
       <div class="setup-inner">
         <h1>连接你的 V5 助教或小管家</h1>
-        <p class="setup-lead">首次使用，填写主智能体 NID，检查后可以一键导入三位专家。</p>
+        <p class="setup-lead">首次使用，填写主智能体 NID，检查后可以一键导入三位专家。顾问没有 V5 权限时，请用省区账号登录。</p>
         <div class="setup-grid">
           <div class="guide-pane">
             <div class="guide-switch" role="group" aria-label="选择教程">
@@ -35,6 +35,23 @@
               </div>
             </section>
             <section id="configPanel" class="tutorial" aria-label="专家配置教程" hidden>
+              <div class="version-switch" role="group" aria-label="选择配置版本">
+                <button id="showAdvisor" type="button" aria-pressed="true" aria-controls="advisorGuide">顾问版 · 省区账号</button>
+                <button id="showEngineer" type="button" aria-pressed="false" aria-controls="engineerGuide">工程师版 · PDS</button>
+              </div>
+              <div id="advisorGuide">
+                <video controls playsinline preload="none" poster="./assets/guide/advisor.jpg" src="./assets/guide/advisor.mp4" aria-label="顾问版配置教程，含中文旁白和字幕"></video>
+                <div class="case-caption">
+                  <ol>
+                    <li>用省区账号登录，在「对话」里打开带「V5小管家」标签的对话</li>
+                    <li>点右上角「⋯」进入个人档案，复制头像下方的 ID（即 NID）</li>
+                    <li>课程配置台右上角点「智能体对话」，粘贴 ID 并检查</li>
+                    <li>缺少专家时一键导入（同一账号导入一次即可），再进入工作台</li>
+                  </ol>
+                  <a href="./assets/guide/advisor.mp4" download="顾问版配置教程.mp4">下载视频 ↓</a>
+                </div>
+              </div>
+              <div id="engineerGuide" hidden>
               <div id="demo">
                 <div class="lesson-heading">
                   <span id="stepNumber"></span>
@@ -68,12 +85,13 @@
                 <a href="./assets/guide/tutorial.gif" download="专家工作台使用教程.gif">下载 GIF ↓</a>
                 <button id="expandGuide" aria-label="放大教程" title="放大教程"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button>
               </div>
+              </div>
             </section>
           </div>
           <form id="switchAssistantForm" class="connection">
             <h2>连接主智能体</h2>
             <label for="inputAssistantNid">主智能体 NID 或详情链接</label>
-            <input id="inputAssistantNid" type="text" placeholder="粘贴 NID 或 PDS 详情页链接" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+            <input id="inputAssistantNid" type="text" placeholder="粘贴个人档案里的 ID 或 PDS 链接" autocomplete="off" autocapitalize="off" spellcheck="false" required>
             <div class="remember-line">
               <label><input id="rememberAssistant" type="checkbox" checked>记住我的选择</label>
               <button type="button" id="locateNid">在哪里找 NID？</button>
